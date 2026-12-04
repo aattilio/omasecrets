@@ -3,14 +3,25 @@
 #include <sodium.h>
 
 #include <utility>
+#include <stdexcept>
+
+namespace {
+
+size_t checkedSize(qsizetype size) {
+  if (size < 0) throw std::invalid_argument("secure buffer size is negative");
+  return static_cast<size_t>(size);
+}
+
+}  // namespace
 
 SecureBytes::SecureBytes(qsizetype size)
-    : m_bytes(static_cast<size_t>(size), '\0') {}
+    : m_bytes(checkedSize(size), '\0') {}
 
 SecureBytes::~SecureBytes() { clear(); }
 
 SecureBytes::SecureBytes(SecureBytes&& other) noexcept
     : m_bytes(std::move(other.m_bytes)) {
+  if (!other.m_bytes.empty()) sodium_memzero(other.m_bytes.data(), other.m_bytes.size());
   other.m_bytes.clear();
 }
 
@@ -18,6 +29,7 @@ SecureBytes& SecureBytes::operator=(SecureBytes&& other) noexcept {
   if (this == &other) return *this;
   clear();
   m_bytes = std::move(other.m_bytes);
+  if (!other.m_bytes.empty()) sodium_memzero(other.m_bytes.data(), other.m_bytes.size());
   other.m_bytes.clear();
   return *this;
 }
