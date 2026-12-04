@@ -34,7 +34,7 @@ Rosec currently provides more than those two interfaces: local and remote provid
 
 ## Proposed storage and lifecycle
 
-- Store one versioned encrypted vault. Derive a 256-bit wrapping key from the user's vault password with Argon2id and a random salt; encrypt the serialized vault with an authenticated cipher and random nonce. Put KDF parameters and the format version in the authenticated header.
+- Store one versioned encrypted vault. Derive a 256-bit key from the user's vault password with Argon2id and a random salt; encrypt the serialized vault with libsodium's XChaCha20-Poly1305 and a random 192-bit nonce. Put KDF parameters and the format version in authenticated associated data. Bound the version 1 vault file to 64 MiB and reject unsupported or excessive KDF parameters before derivation.
 - Keep decrypted values and derived keys only while unlocked. Clear mutable buffers on lock, on session shutdown, and after failed derivation. Lock on explicit request, session logout, and suspend; do not use an idle polling timer.
 - Make the service own `org.freedesktop.secrets` on the user bus. Use per-session object paths, validate caller ownership, implement the protocol prompt lifecycle, and return errors for unsupported transfer algorithms rather than silently changing semantics.
 - Make the portal backend separately selectable in `portals.conf`. It accepts calls only from the portal broker and stores one random master secret per authenticated application ID in the encrypted vault.
