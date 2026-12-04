@@ -2,7 +2,6 @@
 
 #include <sodium.h>
 
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 
@@ -65,20 +64,27 @@ struct ParentDirectory {
 ParentDirectory openParent(const QString& path, bool create) {
   const QString directory = QFileInfo(path).path();
   const QByteArray nativeDirectory = nativePath(directory);
-  if (create && !QDir().mkpath(directory)) {
-    throw std::runtime_error("could not create Omasecrets vault directory");
+  Fd fd(::open(nativeDirectory.startsWith('/') ? "/" : ".",
+               O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+  if (fd.get() < 0) fail("open vault path root");
+  const auto components = nativeDirectory.split('/');
+  for (const QByteArray& component : components) {
+    if (component.isEmpty() || component == ".") continue;
+    if (component == "..") {
+      throw std::invalid_argument("vault directory must not contain parent traversal");
+    }
+    int next = ::openat(fd.get(), component.constData(),
+                        O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (next < 0 && errno == ENOENT && create) {
+      if (::mkdirat(fd.get(), component.constData(), S_IRWXU) < 0 && errno != EEXIST) {
+        fail("create private vault directory");
+      }
+      next = ::openat(fd.get(), component.constData(),
+                      O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    }
+    if (next < 0) fail("open vault directory component");
+    fd = Fd(next);
   }
-  struct stat directoryInfo {};
-  if (::lstat(nativeDirectory.constData(), &directoryInfo) < 0) fail("lstat vault directory");
-  if (!S_ISDIR(directoryInfo.st_mode) || S_ISLNK(directoryInfo.st_mode) ||
-      directoryInfo.st_uid != ::geteuid()) {
-    throw std::runtime_error("vault directory must be a real directory owned by this user");
-  }
-  if (create && ::chmod(nativeDirectory.constData(), S_IRWXU) < 0) {
-    fail("chmod vault directory");
-  }
-  Fd fd(::open(nativeDirectory.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW));
-  if (fd.get() < 0) fail("open vault directory");
   struct stat openedDirectory {};
   if (::fstat(fd.get(), &openedDirectory) < 0) fail("stat opened vault directory");
   if (!S_ISDIR(openedDirectory.st_mode) || openedDirectory.st_uid != ::geteuid() ||
