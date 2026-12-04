@@ -1,12 +1,13 @@
 #pragma once
 
-#include <QByteArray>
 #include <QByteArrayView>
+
+#include <vector>
 
 class SecureBytes final {
  public:
   SecureBytes() = default;
-  explicit SecureBytes(QByteArray&& bytes);
+  explicit SecureBytes(qsizetype size);
   ~SecureBytes();
 
   SecureBytes(const SecureBytes&) = delete;
@@ -17,8 +18,10 @@ class SecureBytes final {
   [[nodiscard]] QByteArrayView view() const;
   [[nodiscard]] qsizetype size() const;
   [[nodiscard]] bool isEmpty() const;
+  [[nodiscard]] char* data();
+  [[nodiscard]] const char* data() const;
   void clear() noexcept;
 
  private:
-  QByteArray m_bytes;
+  std::vector<char> m_bytes;
 };

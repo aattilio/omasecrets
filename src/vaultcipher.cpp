@@ -183,7 +183,7 @@ std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
   Key key = deriveKey(password, salt, opsLimit, memLimit);
   const qsizetype plaintextLength =
       ciphertext.size() - kHeaderSize - crypto_aead_xchacha20poly1305_ietf_ABYTES;
-  QByteArray plaintext(plaintextLength, Qt::Uninitialized);
+  SecureBytes plaintext(plaintextLength);
   unsigned long long actualLength = 0;
   if (crypto_aead_xchacha20poly1305_ietf_decrypt(
           reinterpret_cast<unsigned char*>(plaintext.data()), &actualLength, nullptr,
@@ -192,11 +192,14 @@ std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
           reinterpret_cast<const unsigned char*>(ciphertext.data()),
           static_cast<unsigned long long>(kHeaderSize),
           reinterpret_cast<const unsigned char*>(nonce.data()), key.bytes.data()) != 0) {
-    sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
+    plaintext.clear();
     return std::nullopt;
   }
-  plaintext.resize(static_cast<qsizetype>(actualLength));
-  return SecureBytes(std::move(plaintext));
+  if (actualLength != static_cast<unsigned long long>(plaintextLength)) {
+    plaintext.clear();
+    throw std::runtime_error("vault decryption returned an invalid plaintext size");
+  }
+  return plaintext;
 }
 
 }  // namespace omasecrets
