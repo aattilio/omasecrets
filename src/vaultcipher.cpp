@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <stdexcept>
+#include <utility>
 
 namespace omasecrets {
 namespace {
@@ -64,29 +65,11 @@ quint64 readU64(QByteArrayView bytes, qsizetype offset) {
   return value;
 }
 
-class Key final {
- public:
-  Key() = default;
-  Key(const Key&) = delete;
-  Key& operator=(const Key&) = delete;
-  Key(Key&& other) noexcept : bytes(other.bytes) {
-    sodium_memzero(other.bytes.data(), other.bytes.size());
-  }
-  Key& operator=(Key&& other) noexcept {
-    if (this == &other) return *this;
-    sodium_memzero(bytes.data(), bytes.size());
-    bytes = other.bytes;
-    sodium_memzero(other.bytes.data(), other.bytes.size());
-    return *this;
-  }
-  ~Key() { sodium_memzero(bytes.data(), bytes.size()); }
-  std::array<unsigned char, crypto_aead_xchacha20poly1305_ietf_KEYBYTES> bytes{};
-};
-
-Key deriveKey(QByteArrayView password, QByteArrayView salt, quint32 opsLimit,
-              quint64 memLimit) {
-  Key key;
-  if (crypto_pwhash(key.bytes.data(), key.bytes.size(), password.data(),
+SecureBytes deriveKey(QByteArrayView password, QByteArrayView salt,
+                      quint32 opsLimit, quint64 memLimit) {
+  SecureBytes key(crypto_aead_xchacha20poly1305_ietf_KEYBYTES);
+  if (crypto_pwhash(reinterpret_cast<unsigned char*>(key.data()),
+                    static_cast<unsigned long long>(key.size()), password.data(),
                     static_cast<unsigned long long>(password.size()),
                     reinterpret_cast<const unsigned char*>(salt.data()),
                     opsLimit, static_cast<size_t>(memLimit),
@@ -96,37 +79,35 @@ Key deriveKey(QByteArrayView password, QByteArrayView salt, quint32 opsLimit,
   return key;
 }
 
-}  // namespace
-
-QByteArray VaultCipher::seal(QByteArrayView password, QByteArrayView plaintext) {
-  if (!initializeSodium()) {
-    throw std::runtime_error("libsodium initialization failed");
-  }
-  if (password.isEmpty()) {
-    throw std::invalid_argument("vault password must not be empty");
-  }
-  if (plaintext.size() > kMaxPlaintextSize) {
-    throw std::length_error("vault plaintext exceeds the 64 MiB limit");
-  }
-
-  std::array<unsigned char, crypto_pwhash_SALTBYTES> salt{};
-  std::array<unsigned char, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES> nonce{};
-  randombytes_buf(salt.data(), salt.size());
-  randombytes_buf(nonce.data(), nonce.size());
-
-  const auto cipherLength = plaintext.size() + crypto_aead_xchacha20poly1305_ietf_ABYTES;
+QByteArray makeHeader(const std::array<unsigned char, crypto_pwhash_SALTBYTES>& salt,
+                      quint32 opsLimit, quint64 memLimit,
+                      const std::array<unsigned char,
+                          crypto_aead_xchacha20poly1305_ietf_NPUBBYTES>& nonce,
+                      quint32 cipherLength) {
   QByteArray header;
   header.reserve(kHeaderSize);
   header.append(kMagic.data(), static_cast<qsizetype>(kMagic.size()));
   appendU16(header, kVersion);
-  appendU32(header, kOpsLimit);
-  appendU64(header, kMemLimit);
+  appendU32(header, opsLimit);
+  appendU64(header, memLimit);
   header.append(reinterpret_cast<const char*>(salt.data()), salt.size());
   header.append(reinterpret_cast<const char*>(nonce.data()), nonce.size());
-  appendU32(header, static_cast<quint32>(cipherLength));
+  appendU32(header, cipherLength);
+  return header;
+}
 
-  Key key = deriveKey(password, QByteArrayView(
-      reinterpret_cast<const char*>(salt.data()), salt.size()), kOpsLimit, kMemLimit);
+QByteArray encrypt(const SecureBytes& key,
+                   const std::array<unsigned char, crypto_pwhash_SALTBYTES>& salt,
+                   quint32 opsLimit, quint64 memLimit,
+                   QByteArrayView plaintext) {
+  if (plaintext.size() > kMaxPlaintextSize) {
+    throw std::length_error("vault plaintext exceeds the 64 MiB limit");
+  }
+  std::array<unsigned char, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES> nonce{};
+  randombytes_buf(nonce.data(), nonce.size());
+  const auto cipherLength = plaintext.size() + crypto_aead_xchacha20poly1305_ietf_ABYTES;
+  auto header = makeHeader(salt, opsLimit, memLimit, nonce,
+                           static_cast<quint32>(cipherLength));
   QByteArray encrypted(cipherLength, Qt::Uninitialized);
   unsigned long long encryptedLength = 0;
   if (crypto_aead_xchacha20poly1305_ietf_encrypt(
@@ -135,7 +116,7 @@ QByteArray VaultCipher::seal(QByteArrayView password, QByteArrayView plaintext) 
           static_cast<unsigned long long>(plaintext.size()),
           reinterpret_cast<const unsigned char*>(header.constData()),
           static_cast<unsigned long long>(header.size()), nullptr, nonce.data(),
-          key.bytes.data()) != 0) {
+          reinterpret_cast<const unsigned char*>(key.data())) != 0) {
     sodium_memzero(encrypted.data(), static_cast<size_t>(encrypted.size()));
     throw std::runtime_error("vault encryption failed");
   }
@@ -144,8 +125,35 @@ QByteArray VaultCipher::seal(QByteArrayView password, QByteArrayView plaintext) 
   return header;
 }
 
-std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
-                                             QByteArrayView ciphertext) {
+}  // namespace
+
+VaultKey::VaultKey(SecureBytes material,
+                   std::array<unsigned char, crypto_pwhash_SALTBYTES> salt,
+                   quint32 opsLimit, quint64 memLimit)
+    : m_material(std::move(material)),
+      m_salt(std::move(salt)),
+      m_opsLimit(opsLimit),
+      m_memLimit(memLimit) {}
+
+SealedVault VaultCipher::seal(QByteArrayView password, QByteArrayView plaintext) {
+  if (!initializeSodium()) {
+    throw std::runtime_error("libsodium initialization failed");
+  }
+  if (password.isEmpty()) {
+    throw std::invalid_argument("vault password must not be empty");
+  }
+  std::array<unsigned char, crypto_pwhash_SALTBYTES> salt{};
+  randombytes_buf(salt.data(), salt.size());
+  const QByteArrayView saltView(reinterpret_cast<const char*>(salt.data()), salt.size());
+  VaultKey key(deriveKey(password, saltView, kOpsLimit, kMemLimit), salt,
+               kOpsLimit, kMemLimit);
+  auto ciphertext = encrypt(key.m_material, key.m_salt, key.m_opsLimit,
+                            key.m_memLimit, plaintext);
+  return {std::move(ciphertext), std::move(key)};
+}
+
+std::optional<OpenedVault> VaultCipher::open(QByteArrayView password,
+                                              QByteArrayView ciphertext) {
   if (!initializeSodium()) {
     throw std::runtime_error("libsodium initialization failed");
   }
@@ -167,7 +175,6 @@ std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
       memLimit < kMinMemLimit || memLimit > kMaxMemLimit) {
     throw std::invalid_argument("vault KDF parameters are outside supported limits");
   }
-
   const qsizetype saltOffset = 18;
   const qsizetype nonceOffset = saltOffset + crypto_pwhash_SALTBYTES;
   const qsizetype lengthOffset = nonceOffset + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
@@ -177,10 +184,13 @@ std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
   }
   if (password.isEmpty()) return std::nullopt;
 
-  const QByteArrayView salt(ciphertext.data() + saltOffset, crypto_pwhash_SALTBYTES);
+  std::array<unsigned char, crypto_pwhash_SALTBYTES> salt{};
+  std::copy_n(reinterpret_cast<const unsigned char*>(ciphertext.data() + saltOffset),
+              salt.size(), salt.data());
+  const QByteArrayView saltView(ciphertext.data() + saltOffset, salt.size());
   const QByteArrayView nonce(ciphertext.data() + nonceOffset,
                              crypto_aead_xchacha20poly1305_ietf_NPUBBYTES);
-  Key key = deriveKey(password, salt, opsLimit, memLimit);
+  auto keyMaterial = deriveKey(password, saltView, opsLimit, memLimit);
   const qsizetype plaintextLength =
       ciphertext.size() - kHeaderSize - crypto_aead_xchacha20poly1305_ietf_ABYTES;
   SecureBytes plaintext(plaintextLength);
@@ -191,7 +201,8 @@ std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
           static_cast<unsigned long long>(storedCipherLength),
           reinterpret_cast<const unsigned char*>(ciphertext.data()),
           static_cast<unsigned long long>(kHeaderSize),
-          reinterpret_cast<const unsigned char*>(nonce.data()), key.bytes.data()) != 0) {
+          reinterpret_cast<const unsigned char*>(nonce.data()),
+          reinterpret_cast<const unsigned char*>(keyMaterial.data())) != 0) {
     plaintext.clear();
     return std::nullopt;
   }
@@ -199,7 +210,21 @@ std::optional<SecureBytes> VaultCipher::open(QByteArrayView password,
     plaintext.clear();
     throw std::runtime_error("vault decryption returned an invalid plaintext size");
   }
-  return plaintext;
+  VaultKey key(std::move(keyMaterial), salt, opsLimit, memLimit);
+  return OpenedVault{std::move(plaintext), std::move(key)};
+}
+
+QByteArray VaultCipher::reseal(const VaultKey& key, QByteArrayView plaintext) {
+  if (!initializeSodium()) {
+    throw std::runtime_error("libsodium initialization failed");
+  }
+  if (key.m_material.size() != crypto_aead_xchacha20poly1305_ietf_KEYBYTES ||
+      key.m_opsLimit < kMinOpsLimit || key.m_opsLimit > kMaxOpsLimit ||
+      key.m_memLimit < kMinMemLimit || key.m_memLimit > kMaxMemLimit) {
+    throw std::invalid_argument("vault key state is invalid");
+  }
+  return encrypt(key.m_material, key.m_salt, key.m_opsLimit, key.m_memLimit,
+                 plaintext);
 }
 
 }  // namespace omasecrets

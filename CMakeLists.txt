@@ -12,6 +12,8 @@ pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 add_library(omasecrets-core STATIC
   src/securebytes.cpp
   src/securebytes.h
+  src/vaultsession.cpp
+  src/vaultsession.h
   src/vaultfile.cpp
   src/vaultfile.h
   src/vaultcipher.cpp
@@ -22,5 +24,5 @@ target_compile_options(omasecrets-core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 include(GNUInstallDirs)
 install(TARGETS omasecrets-core ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(FILES src/securebytes.h src/vaultcipher.h src/vaultfile.h
+install(FILES src/securebytes.h src/vaultcipher.h src/vaultfile.h src/vaultsession.h
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/omasecrets)
