@@ -401,6 +401,17 @@ bool VaultDocument::deleteCollection(const QString& objectPath) {
   return true;
 }
 
+void VaultDocument::clearSecrets() noexcept {
+  for (auto& item : m_items) item.secret.clear();
+}
+
+void VaultDocument::removeAlias(const QString& alias) {
+  if (alias == QStringLiteral("default")) {
+    throw std::invalid_argument("the default collection alias cannot be removed");
+  }
+  m_aliases.remove(alias);
+}
+
 QString VaultDocument::collectionPath(const QString& id) {
   return QStringLiteral("/org/freedesktop/secrets/collection/") + id;
 }

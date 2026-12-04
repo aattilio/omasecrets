@@ -61,6 +61,8 @@ class VaultDocument final {
                   SecureBytes secret);
   [[nodiscard]] bool deleteItem(const QString& objectPath);
   [[nodiscard]] bool deleteCollection(const QString& objectPath);
+  void clearSecrets() noexcept;
+  void removeAlias(const QString& alias);
 
  private:
   [[nodiscard]] static QString collectionPath(const QString& id);
