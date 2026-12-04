@@ -6,7 +6,7 @@ Omasecrets is the C++ replacement for the secret-storage role used by Omarchy. I
 
 The minimum desktop contract is the freedesktop Secret Service API and the XDG Secret portal backend. Secret Service clients include browsers and applications using `libsecret`; the portal returns a stable, per-application master secret to sandboxed clients. The interfaces are documented by the [Secret Service specification](https://specifications.freedesktop.org/secret-service/latest/) and the [XDG Secret portal specification](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Secret.html).
 
-Rosec currently provides more than those two interfaces: local and remote provider backends, a combined collection, an SSH agent, live TOTP files, passkeys through a virtual authenticator, PAM-assisted unlock, and a FUSE view of SSH metadata. The monorepo plan currently names only Secret Service and the Secret portal. Do not remove or uninstall Rosec until each of its enabled Omarchy workflows has an Omasecrets replacement or an explicit removal decision.
+The current credential manager also provides local and remote provider backends, a combined collection, an SSH agent, live TOTP files, passkeys through a virtual authenticator, PAM-assisted unlock, and a FUSE view of SSH metadata. Omasecrets initially targets Secret Service and the Secret portal; each other enabled workflow needs an explicit replacement or removal decision before that workflow is retired.
 
 ## Assets and boundaries
 
@@ -17,7 +17,7 @@ Rosec currently provides more than those two interfaces: local and remote provid
 | Session D-Bus | Secret Service requests from local applications. D-Bus authenticates the Unix peer, but all applications running as the same Unix user share the user's authority. Secret values must not be logged. |
 | XDG portal broker | The portal forwards a sandbox application's identity and a writable file descriptor. Trust the identity only when the call arrives from the configured portal service; do not expose the implementation interface as an unrestricted direct API. |
 | Unlock UI and password input | A user supplied vault password crosses from the UI to the service for key derivation. It must not be placed in command-line arguments, environment variables, logs, persistent files, or crash reports. |
-| Legacy migration | Existing GNOME Keyring and Rosec data may be encrypted or unlocked. Import is explicit, happens only after the source has been unlocked, and writes the new ciphertext atomically. No plaintext export file is allowed. |
+| Legacy migration | Existing GNOME Keyring and credential-manager data may be encrypted or unlocked. Import is explicit, happens only after the source has been unlocked, and writes the new ciphertext atomically. No plaintext export file is allowed. |
 | Optional providers and privileged agents | Network provider credentials, SSH signing keys, TOTP seeds, passkey private keys, and any privileged HID/PAM bridge have separate network, IPC, and privilege boundaries. They require individual designs before being enabled. |
 
 ## Threats and required controls
@@ -41,15 +41,11 @@ Rosec currently provides more than those two interfaces: local and remote provid
 - Use a separate Qt Quick unlock window. The daemon owns the bus name and never displays UI in a privileged process. A denied or cancelled prompt leaves the vault locked.
 - Keep storage encryption independent from optional provider encryption. Remote provider tokens must not be cached in plaintext in the vault's metadata or diagnostic output.
 
-## Unlock decision required
+## Unlock decision
 
-The old Omarchy setup creates a passwordless GNOME Keyring. Keeping that behavior would remove meaningful at-rest protection, so Omasecrets must not silently reproduce it. The implementation is waiting for one user decision:
+The old Omarchy setup creates a passwordless GNOME Keyring. Keeping that behavior would remove meaningful at-rest protection, so Omasecrets must not silently reproduce it. The selected model prompts for a vault password after login, with no PAM handoff or login-password reuse.
 
-1. Prompt for a vault password after login (recommended): explicit unlock, no login-password handoff, and browser secrets become available after unlock.
-2. Unlock through a PAM handoff: automatic unlock after password authentication, but requires reviewed SDDM/PAM integration and careful password lifetime handling.
-3. Keep secrets only in session memory: no persistent credentials; applications must reauthenticate after logout.
-
-The choice changes browser startup behavior, migration, and recovery. No persistent vault format or PAM integration should be treated as final until this is settled.
+The prompt must be explicit, leave the vault locked if cancelled, and clear mutable password buffers after key derivation. Browser secrets become available after unlock.
 
 ## Release gates
 
@@ -57,4 +53,4 @@ The choice changes browser startup behavior, migration, and recovery. No persist
 - Exercise the Secret portal through `xdg-desktop-portal`, verifying the authenticated application ID and stable master secret across service restarts and vault lock cycles.
 - Review D-Bus authorization, prompt completion, size limits, lock behavior, memory clearing, and interrupted atomic writes before enabling the service by default.
 - Import legacy data only through an explicit, authenticated migration path; document how users recover if the old keyring is already unavailable.
-- Inventory the installed Rosec features and providers before changing package defaults or deleting any local Rosec checkout.
+- Inventory enabled legacy credential-manager features and providers before changing package defaults; retain unsupported workflows until they have an explicit replacement or removal decision.
