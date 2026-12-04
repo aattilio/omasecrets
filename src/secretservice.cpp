@@ -29,12 +29,12 @@ namespace {
 
 constexpr char kRootPath[] = "/org/freedesktop/secrets";
 constexpr char kPortalPath[] = "/org/freedesktop/portal/desktop";
+constexpr char kAliasPrefix[] = "/org/freedesktop/secrets/aliases/";
 constexpr char kPromptContainerPath[] = "/org/freedesktop/secrets/prompt";
 constexpr char kPromptPrefix[] = "/org/freedesktop/secrets/prompt/";
 constexpr char kSessionPrefix[] = "/org/freedesktop/secrets/session/";
 constexpr char kServiceInterface[] = "org.freedesktop.Secret.Service";
 constexpr char kSessionInterface[] = "org.freedesktop.Secret.Session";
-constexpr qsizetype kMaxSecretTransferBytes = 32 * 1024 * 1024;
 constexpr qsizetype kMaxPendingPrompts = 32;
 
 QString serviceIntrospection() {
@@ -204,6 +204,34 @@ QVariant unwrappedVariant(QVariant value) {
     return value.value<QDBusVariant>().variant();
   }
   return value;
+}
+
+template <typename Map>
+bool isDbusMap(const QVariant& value) {
+  return value.canConvert<Map>() ||
+         value.metaType() == QMetaType::fromType<QDBusArgument>();
+}
+
+template <typename Map>
+Map dbusMap(const QVariant& value) {
+  if (value.metaType() == QMetaType::fromType<QDBusArgument>()) {
+    return qdbus_cast<Map>(value.value<QDBusArgument>());
+  }
+  return value.value<Map>();
+}
+
+template <typename Value>
+bool isDbusValue(const QVariant& value) {
+  return value.canConvert<Value>() ||
+         value.metaType() == QMetaType::fromType<QDBusArgument>();
+}
+
+template <typename Value>
+Value dbusValue(const QVariant& value) {
+  if (value.metaType() == QMetaType::fromType<QDBusArgument>()) {
+    return qdbus_cast<Value>(value.value<QDBusArgument>());
+  }
+  return value.value<Value>();
 }
 
 QList<QDBusObjectPath> objectPaths(const QStringList& paths) {
@@ -492,6 +520,15 @@ void SecretService::emitLockStateChanged(bool locked) {
 QString SecretService::introspect(const QString& path) const {
   if (path == QLatin1String(kPortalPath)) return portalIntrospection();
   if (path == QLatin1String(kRootPath)) return serviceIntrospection();
+  if (path.startsWith(QLatin1String(kAliasPrefix)) &&
+      path.mid(static_cast<qsizetype>(sizeof(kAliasPrefix) - 1))
+          .indexOf(QLatin1Char('/')) < 0 && m_document) {
+    const auto collection = m_document->collectionForAlias(
+        path.mid(static_cast<qsizetype>(sizeof(kAliasPrefix) - 1)));
+    if (!collection.isEmpty()) {
+      return collectionIntrospection(m_document->itemPaths(collection));
+    }
+  }
   if (path == QLatin1String(kPromptContainerPath)) {
     QString xml = QStringLiteral("<node>");
     for (auto it = m_prompts.cbegin(); it != m_prompts.cend(); ++it) {
@@ -520,6 +557,22 @@ QString SecretService::introspect(const QString& path) const {
 
 bool SecretService::handleMessage(const QDBusMessage& message,
                                   const QDBusConnection& connection) {
+  QString objectPath = message.path();
+  if (message.path().startsWith(QLatin1String(kAliasPrefix)) &&
+      message.path().mid(static_cast<qsizetype>(sizeof(kAliasPrefix) - 1))
+          .indexOf(QLatin1Char('/')) < 0 && m_document) {
+    objectPath = m_document->collectionForAlias(
+        message.path().mid(static_cast<qsizetype>(sizeof(kAliasPrefix) - 1)));
+    if (objectPath.isEmpty()) {
+      return sendError(message, connection,
+                       QStringLiteral("org.freedesktop.Secret.Error.NoSuchObject"),
+                       QStringLiteral("the collection alias does not exist"));
+    }
+  } else if (message.path().startsWith(QLatin1String(kAliasPrefix))) {
+    return sendError(message, connection,
+                     QStringLiteral("org.freedesktop.Secret.Error.NoSuchObject"),
+                     QStringLiteral("the collection alias does not exist"));
+  }
   const QString caller = message.service();
   if (!caller.startsWith(QLatin1Char(':'))) {
     return sendError(message, connection,
@@ -571,7 +624,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     if (arguments.size() != 4 || !arguments.at(0).canConvert<QDBusObjectPath>() ||
         !arguments.at(1).canConvert<QString>() ||
         !arguments.at(2).canConvert<QDBusUnixFileDescriptor>() ||
-        !arguments.at(3).canConvert<QVariantMap>()) {
+        !isDbusMap<QVariantMap>(arguments.at(3))) {
       return sendError(message, connection, QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                        QStringLiteral("RetrieveSecret expects request, app id, fd, and options"));
     }
@@ -632,9 +685,9 @@ bool SecretService::handleMessage(const QDBusMessage& message,
           QVariant::fromValue(objectPaths(m_document ? m_document->collections() : QStringList{})));
     } else if (targetInterface == QStringLiteral("org.freedesktop.Secret.Collection") &&
                m_document) {
-      if (const auto* collection = m_document->collection(message.path())) {
+      if (const auto* collection = m_document->collection(objectPath)) {
         properties.insert(QStringLiteral("Items"), QVariant::fromValue(
-            objectPaths(m_document->itemPaths(message.path()))));
+            objectPaths(m_document->itemPaths(objectPath))));
         properties.insert(QStringLiteral("Label"), collection->label);
         properties.insert(QStringLiteral("Locked"), !m_vault.unlocked());
         properties.insert(QStringLiteral("Created"), QVariant::fromValue(collection->created));
@@ -642,7 +695,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       }
     } else if (targetInterface == QStringLiteral("org.freedesktop.Secret.Item") &&
                m_document) {
-      if (const auto* item = m_document->item(message.path())) {
+      if (const auto* item = m_document->item(objectPath)) {
         properties.insert(QStringLiteral("Locked"), !m_vault.unlocked());
         properties.insert(QStringLiteral("Attributes"), QVariant::fromValue(item->attributes));
         properties.insert(QStringLiteral("Label"), item->label);
@@ -690,7 +743,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("collection label must be a string"));
       }
       try {
-        m_document->setCollectionLabel(message.path(), value.toString());
+        m_document->setCollectionLabel(objectPath, value.toString());
         persistDocument();
       } catch (...) {
         return sendError(message, connection,
@@ -704,7 +757,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
         targetInterface == QStringLiteral("org.freedesktop.Secret.Item") && m_document) {
       if (!m_vault.unlocked()) return sendError(message, connection,
           QStringLiteral("org.freedesktop.Secret.Error.IsLocked"), QStringLiteral("the vault is locked"));
-      const auto* current = m_document->item(message.path());
+      const auto* current = m_document->item(objectPath);
       if (!current) return sendError(message, connection,
           QStringLiteral("org.freedesktop.Secret.Error.NoSuchObject"), QStringLiteral("item does not exist"));
       const QString propertyName = arguments.at(1).toString();
@@ -714,8 +767,8 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       if (propertyName == QStringLiteral("Label") && value.canConvert<QString>()) {
         label = value.toString();
       } else if (propertyName == QStringLiteral("Attributes") &&
-                 value.canConvert<QMap<QString, QString>>()) {
-        attributes = value.value<QMap<QString, QString>>();
+                 isDbusMap<QMap<QString, QString>>(value)) {
+        attributes = dbusMap<QMap<QString, QString>>(value);
       } else {
         return sendError(message, connection, QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("unsupported item property value"));
@@ -723,16 +776,16 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       auto secret = copySecret(current->secret);
       const auto contentType = current->contentType;
       try {
-        m_document->updateItem(message.path(), label, attributes, contentType, std::move(secret));
+        m_document->updateItem(objectPath, label, attributes, contentType, std::move(secret));
         persistDocument();
       } catch (...) {
         return sendError(message, connection, QStringLiteral("org.freedesktop.Secret.Error.Failed"),
                          QStringLiteral("item property could not be saved"));
       }
       static_cast<void>(connection.send(message.createReply()));
-      auto signal = QDBusMessage::createSignal(collectionPathForItem(message.path()),
+      auto signal = QDBusMessage::createSignal(collectionPathForItem(objectPath),
           QStringLiteral("org.freedesktop.Secret.Collection"), QStringLiteral("ItemChanged"));
-      signal << QDBusObjectPath(message.path());
+      signal << QDBusObjectPath(objectPath);
       static_cast<void>(connection.send(signal));
       return true;
     }
@@ -810,12 +863,12 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     const auto arguments = message.arguments();
     if (message.member() == QStringLiteral("SearchItems")) {
       if (arguments.size() != 1 ||
-          !arguments.at(0).canConvert<QMap<QString, QString>>()) {
+          !isDbusMap<QMap<QString, QString>>(arguments.at(0))) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("SearchItems expects a string attribute map"));
       }
-      const auto attributes = arguments.at(0).value<QMap<QString, QString>>();
+      const auto attributes = dbusMap<QMap<QString, QString>>(arguments.at(0));
       QStringList paths;
       if (m_document) paths = m_document->search(attributes);
       QList<QDBusObjectPath> unlockedItems;
@@ -830,12 +883,12 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     if (message.member() == QStringLiteral("Unlock") ||
         message.member() == QStringLiteral("Lock")) {
       if (arguments.size() != 1 ||
-          !arguments.at(0).canConvert<QList<QDBusObjectPath>>()) {
+          !isDbusValue<QList<QDBusObjectPath>>(arguments.at(0))) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("Lock and Unlock expect object paths"));
       }
-      const auto requested = arguments.at(0).value<QList<QDBusObjectPath>>();
+      const auto requested = dbusValue<QList<QDBusObjectPath>>(arguments.at(0));
       if (requested.size() > 10'000) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.Secret.Error.Invalid"),
@@ -928,7 +981,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       return true;
     }
     if (message.member() == QStringLiteral("GetSecrets")) {
-      if (arguments.size() != 2 || !arguments.at(0).canConvert<QList<QDBusObjectPath>>() ||
+      if (arguments.size() != 2 || !isDbusValue<QList<QDBusObjectPath>>(arguments.at(0)) ||
           !arguments.at(1).canConvert<QDBusObjectPath>()) {
         return sendError(message, connection, QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("GetSecrets expects item paths and a session"));
@@ -940,14 +993,38 @@ bool SecretService::handleMessage(const QDBusMessage& message,
           QStringLiteral("org.freedesktop.Secret.Error.IsLocked"), QStringLiteral("the vault is locked"));
       QMap<QDBusObjectPath, SecretValue> secrets;
       QList<SecretValue> wipeAfterSend;
-      for (const auto& objectPath : arguments.at(0).value<QList<QDBusObjectPath>>()) {
-        const auto* item = m_document->item(objectPath.path());
-        if (!item) continue;
-        SecretValue secret{QDBusObjectPath(sessionPath), {}, {}, item->contentType};
-        const auto bytes = item->secret.view();
-        secret.value = QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size()));
-        wipeAfterSend.append(secret);
-        secrets.insert(objectPath, std::move(secret));
+      try {
+        for (const auto& objectPath : dbusValue<QList<QDBusObjectPath>>(arguments.at(0))) {
+          const auto* item = m_document->item(objectPath.path());
+          if (!item) continue;
+          const auto bytes = item->secret.view();
+          QByteArray plaintext(reinterpret_cast<const char*>(bytes.data()),
+                               static_cast<qsizetype>(bytes.size()));
+          QByteArray parameters;
+          QByteArray ciphertext;
+          try {
+            ciphertext = m_sessions.encrypt(sessionPath, caller, plaintext,
+                                            &parameters);
+          } catch (...) {
+            if (!plaintext.isEmpty()) {
+              sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
+            }
+            throw;
+          }
+          if (!plaintext.isEmpty()) {
+            sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
+          }
+          SecretValue secret{QDBusObjectPath(sessionPath), std::move(parameters),
+                             std::move(ciphertext), item->contentType};
+          wipeAfterSend.append(secret);
+          secrets.insert(objectPath, std::move(secret));
+        }
+      } catch (const std::exception& error) {
+        for (auto& secret : wipeAfterSend) wipeSecretValue(secret);
+        for (auto it = secrets.begin(); it != secrets.end(); ++it) wipeSecretValue(it.value());
+        return sendError(message, connection,
+                         QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                         QString::fromUtf8(error.what()));
       }
       static_cast<void>(connection.send(message.createReply(QVariant::fromValue(secrets))));
       for (auto& secret : wipeAfterSend) wipeSecretValue(secret);
@@ -955,7 +1032,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       return true;
     }
     if (message.member() == QStringLiteral("CreateCollection")) {
-      if (arguments.size() != 2 || !arguments.at(0).canConvert<QVariantMap>() ||
+      if (arguments.size() != 2 || !isDbusMap<QVariantMap>(arguments.at(0)) ||
           !arguments.at(1).canConvert<QString>()) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
@@ -966,7 +1043,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("org.freedesktop.Secret.Error.IsLocked"),
                          QStringLiteral("the vault is locked"));
       }
-      const auto properties = arguments.at(0).toMap();
+      const auto properties = dbusMap<QVariantMap>(arguments.at(0));
       const QString alias = arguments.at(1).toString();
       const QString existing = alias.isEmpty() ? QString{} : m_document->collectionForAlias(alias);
       if (!existing.isEmpty()) {
@@ -1033,28 +1110,55 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       if (!m_vault.unlocked()) return sendError(message, connection,
           QStringLiteral("org.freedesktop.Secret.Error.IsLocked"), QStringLiteral("the vault is locked"));
       const auto bytes = item->secret.view();
-      SecretValue secret{QDBusObjectPath(sessionPath), {},
-          QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size())), item->contentType};
+      QByteArray plaintext(reinterpret_cast<const char*>(bytes.data()),
+                           static_cast<qsizetype>(bytes.size()));
+      QByteArray parameters;
+      QByteArray ciphertext;
+      try {
+        ciphertext = m_sessions.encrypt(sessionPath, caller, plaintext,
+                                        &parameters);
+      } catch (const std::exception& error) {
+        if (!plaintext.isEmpty()) {
+          sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
+        }
+        return sendError(message, connection,
+                         QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                         QString::fromUtf8(error.what()));
+      }
+      if (!plaintext.isEmpty()) {
+        sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
+      }
+      SecretValue secret{QDBusObjectPath(sessionPath), std::move(parameters),
+                         std::move(ciphertext), item->contentType};
       const bool sent = connection.send(message.createReply(QVariant::fromValue(secret)));
       wipeSecretValue(secret);
       return sent;
     }
     if (message.member() == QStringLiteral("SetSecret")) {
-      if (arguments.size() != 1 || !arguments.at(0).canConvert<SecretValue>()) return sendError(message,
+      if (arguments.size() != 1 || !isDbusValue<SecretValue>(arguments.at(0))) return sendError(message,
           connection, QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"), QStringLiteral("SetSecret expects a secret value"));
       if (!m_vault.unlocked()) return sendError(message, connection,
           QStringLiteral("org.freedesktop.Secret.Error.IsLocked"), QStringLiteral("the vault is locked"));
-      auto secret = arguments.at(0).value<SecretValue>();
+      auto secret = dbusValue<SecretValue>(arguments.at(0));
       if (!m_sessions.valid(secret.session.path(), caller)) {
         wipeSecretValue(secret);
         return sendError(message, connection, QStringLiteral("org.freedesktop.Secret.Error.NoSession"), QStringLiteral("session is invalid"));
       }
-      if (!secret.parameters.isEmpty() || secret.value.size() > kMaxSecretTransferBytes) {
+      QByteArray plaintext;
+      try {
+        plaintext = m_sessions.decrypt(secret.session.path(), caller,
+                                       secret.parameters, secret.value);
+      } catch (const std::exception& error) {
         wipeSecretValue(secret);
-        return sendError(message, connection, QStringLiteral("org.freedesktop.Secret.Error.NotSupported"), QStringLiteral("unsupported secret transfer"));
+        return sendError(message, connection,
+                         QStringLiteral("org.freedesktop.Secret.Error.Invalid"),
+                         QString::fromUtf8(error.what()));
       }
-      SecureBytes value(secret.value.size());
-      if (!secret.value.isEmpty()) std::copy(secret.value.cbegin(), secret.value.cend(), value.data());
+      SecureBytes value(plaintext.size());
+      if (!plaintext.isEmpty()) {
+        std::copy(plaintext.cbegin(), plaintext.cend(), value.data());
+        sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
+      }
       wipeSecretValue(secret);
       const auto label = item->label;
       const auto attributes = item->attributes;
@@ -1090,24 +1194,24 @@ bool SecretService::handleMessage(const QDBusMessage& message,
   }
 
   if (message.interface() == QStringLiteral("org.freedesktop.Secret.Collection") &&
-      m_document && m_document->collection(message.path())) {
+      m_document && m_document->collection(objectPath)) {
     const auto arguments = message.arguments();
     if (message.member() == QStringLiteral("SearchItems")) {
       if (arguments.size() != 1 ||
-          !arguments.at(0).canConvert<QMap<QString, QString>>()) {
+          !isDbusMap<QMap<QString, QString>>(arguments.at(0))) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("SearchItems expects a string attribute map"));
       }
       const auto matches = m_document->search(
-          arguments.at(0).value<QMap<QString, QString>>(), message.path());
+          dbusMap<QMap<QString, QString>>(arguments.at(0)), objectPath);
       const QList<QVariant> output{QVariant::fromValue(objectPaths(matches))};
       static_cast<void>(connection.send(message.createReply(output)));
       return true;
     }
     if (message.member() == QStringLiteral("CreateItem")) {
-      if (arguments.size() != 3 || !arguments.at(0).canConvert<QVariantMap>() ||
-          !arguments.at(1).canConvert<SecretValue>() || !arguments.at(2).canConvert<bool>()) {
+      if (arguments.size() != 3 || !isDbusMap<QVariantMap>(arguments.at(0)) ||
+          !isDbusValue<SecretValue>(arguments.at(1)) || !arguments.at(2).canConvert<bool>()) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("CreateItem expects properties, a secret, and replace"));
@@ -1117,8 +1221,8 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("org.freedesktop.Secret.Error.IsLocked"),
                          QStringLiteral("the vault is locked"));
       }
-      auto properties = arguments.at(0).toMap();
-      auto secret = arguments.at(1).value<SecretValue>();
+      auto properties = dbusMap<QVariantMap>(arguments.at(0));
+      auto secret = dbusValue<SecretValue>(arguments.at(1));
       if (!m_sessions.valid(secret.session.path(), caller)) {
         if (!secret.value.isEmpty()) {
           sodium_memzero(secret.value.data(), static_cast<size_t>(secret.value.size()));
@@ -1127,22 +1231,6 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("org.freedesktop.Secret.Error.NoSession"),
                          QStringLiteral("the secret transfer session is invalid"));
       }
-      if (!secret.parameters.isEmpty()) {
-        if (!secret.value.isEmpty()) {
-          sodium_memzero(secret.value.data(), static_cast<size_t>(secret.value.size()));
-        }
-        sodium_memzero(secret.parameters.data(), static_cast<size_t>(secret.parameters.size()));
-        return sendError(message, connection,
-                         QStringLiteral("org.freedesktop.Secret.Error.NotSupported"),
-                         QStringLiteral("the session supplied unsupported transfer parameters"));
-      }
-      if (secret.value.size() > kMaxSecretTransferBytes) {
-        sodium_memzero(secret.value.data(), static_cast<size_t>(secret.value.size()));
-        return sendError(message, connection,
-                         QStringLiteral("org.freedesktop.Secret.Error.Invalid"),
-                         QStringLiteral("the secret exceeds the 32 MiB limit"));
-      }
-
       const auto labelValue = unwrappedVariant(properties.value(
           QStringLiteral("org.freedesktop.Secret.Item.Label")));
       const QString label = labelValue.toString().isEmpty()
@@ -1153,8 +1241,8 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       QMap<QString, QString> attributes;
       if (!attributesValue.isValid()) {
         attributes = {};
-      } else if (attributesValue.canConvert<QMap<QString, QString>>()) {
-        attributes = attributesValue.value<QMap<QString, QString>>();
+      } else if (isDbusMap<QMap<QString, QString>>(attributesValue)) {
+        attributes = dbusMap<QMap<QString, QString>>(attributesValue);
       } else {
         if (!secret.value.isEmpty()) {
           sodium_memzero(secret.value.data(), static_cast<size_t>(secret.value.size()));
@@ -1164,10 +1252,20 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                          QStringLiteral("item attributes must be a string map"));
       }
-      SecureBytes value(secret.value.size());
-      if (!secret.value.isEmpty()) {
-        std::copy(secret.value.cbegin(), secret.value.cend(), value.data());
-        sodium_memzero(secret.value.data(), static_cast<size_t>(secret.value.size()));
+      QByteArray plaintext;
+      try {
+        plaintext = m_sessions.decrypt(secret.session.path(), caller,
+                                       secret.parameters, secret.value);
+      } catch (const std::exception& error) {
+        wipeSecretValue(secret);
+        return sendError(message, connection,
+                         QStringLiteral("org.freedesktop.Secret.Error.Invalid"),
+                         QString::fromUtf8(error.what()));
+      }
+      SecureBytes value(plaintext.size());
+      if (!plaintext.isEmpty()) {
+        std::copy(plaintext.cbegin(), plaintext.cend(), value.data());
+        sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()));
       }
       sodium_memzero(secret.parameters.data(), static_cast<size_t>(secret.parameters.size()));
 
@@ -1175,7 +1273,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       const bool replace = arguments.at(2).toBool();
       try {
         if (replace) {
-          const auto matches = m_document->search(attributes, message.path());
+          const auto matches = m_document->search(attributes, objectPath);
           for (const auto& candidatePath : matches) {
             const auto* candidate = m_document->item(candidatePath);
             if (candidate && candidate->attributes == attributes) {
@@ -1185,7 +1283,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
           }
         }
         if (itemPath.isEmpty()) {
-          itemPath = m_document->createItem(message.path(), label, attributes,
+          itemPath = m_document->createItem(objectPath, label, attributes,
                                             secret.contentType, std::move(value));
         } else {
           m_document->updateItem(itemPath, label, attributes,
@@ -1215,7 +1313,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
           QVariant::fromValue(QDBusObjectPath(itemPath)),
           QVariant::fromValue(QDBusObjectPath(QStringLiteral("/")))};
       static_cast<void>(connection.send(message.createReply(output)));
-      auto signal = QDBusMessage::createSignal(message.path(),
+      auto signal = QDBusMessage::createSignal(objectPath,
           QStringLiteral("org.freedesktop.Secret.Collection"),
           replace ? QStringLiteral("ItemChanged") : QStringLiteral("ItemCreated"));
       signal << QDBusObjectPath(itemPath);
@@ -1228,7 +1326,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("org.freedesktop.Secret.Error.IsLocked"),
                          QStringLiteral("the vault is locked"));
       }
-      if (!m_document->deleteCollection(message.path())) {
+      if (!m_document->deleteCollection(objectPath)) {
         return sendError(message, connection,
                          QStringLiteral("org.freedesktop.Secret.Error.NoSuchObject"),
                          QStringLiteral("collection does not exist or cannot be deleted"));
@@ -1246,7 +1344,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       auto signal = QDBusMessage::createSignal(QLatin1String(kRootPath),
                                                QLatin1String(kServiceInterface),
                                                QStringLiteral("CollectionDeleted"));
-      signal << QDBusObjectPath(message.path());
+      signal << QDBusObjectPath(objectPath);
       static_cast<void>(connection.send(signal));
       return true;
     }
@@ -1266,15 +1364,40 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       input = input.value<QDBusVariant>().variant();
     }
     try {
-      const auto path = m_sessions.open(arguments.at(0).toString(), caller);
+      const QString algorithm = arguments.at(0).toString();
+      QByteArray sessionInput;
+      QByteArray sessionOutput;
+      QVariant outputValue;
+      if (algorithm == QStringLiteral("plain")) {
+        if (input.metaType() != QMetaType::fromType<QString>() ||
+            !input.toString().isEmpty()) {
+          throw std::invalid_argument("plain Secret Service sessions require an empty string input");
+        }
+        outputValue = QString{};
+      } else if (algorithm == QStringLiteral(
+                     "dh-ietf1024-sha256-aes128-cbc-pkcs7")) {
+        if (input.metaType() != QMetaType::fromType<QByteArray>()) {
+          throw std::invalid_argument("DH Secret Service sessions require a byte array input");
+        }
+        sessionInput = input.toByteArray();
+      } else {
+        throw std::invalid_argument("unsupported Secret Service session algorithm");
+      }
+      const auto path = m_sessions.open(algorithm, sessionInput, caller,
+                                       &sessionOutput);
+      if (algorithm != QStringLiteral("plain")) outputValue = sessionOutput;
       const QList<QVariant> output{
-          QVariant::fromValue(QDBusVariant(input)),
+          QVariant::fromValue(QDBusVariant(outputValue)),
           QVariant::fromValue(QDBusObjectPath(path))};
       static_cast<void>(connection.send(message.createReply(output)));
       return true;
     } catch (const std::invalid_argument& error) {
       return sendError(message, connection,
                        QStringLiteral("org.freedesktop.Secret.Error.NotSupported"),
+                       QString::fromUtf8(error.what()));
+    } catch (const std::exception& error) {
+      return sendError(message, connection,
+                       QStringLiteral("org.freedesktop.Secret.Error.Failed"),
                        QString::fromUtf8(error.what()));
     }
   }
