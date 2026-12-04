@@ -1,17 +1,26 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 ApplicationWindow {
     id: window
 
     width: 420
-    height: initialized ? 330 : 390
+    height: initialized ? 350 : 420
     minimumWidth: 360
-    minimumHeight: initialized ? 330 : 390
+    minimumHeight: initialized ? 350 : 420
     visible: true
-    title: "Omasecrets"
-    color: "#17191c"
+    title: qsTr("Omasecrets")
+    color: theme.background
+
+    Material.theme: theme.light ? Material.Light : Material.Dark
+    Material.accent: theme.accent
+    Material.background: theme.background
+    Material.foreground: theme.foreground
+    Material.roundedScale: theme.radius
+
+    readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
     property bool initialized: false
     property bool legacyVault: false
@@ -45,73 +54,86 @@ ApplicationWindow {
 
     onClosing: unlockController.cancel()
 
-    ColumnLayout {
+    Item {
         anchors.fill: parent
-        anchors.margins: 32
-        spacing: 16
+        LayoutMirroring.enabled: window.rightToLeft
+        LayoutMirroring.childrenInherit: true
 
-        Label {
-            text: legacyVault ? "Existing vault found" : (initialized ? "Unlock your vault" : "Create your vault")
-            color: "#f2f2f2"
-            font.pixelSize: 24
-            font.weight: Font.DemiBold
-        }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 14
 
-        Label {
-            Layout.fillWidth: true
-            text: legacyVault
-                  ? "Omasecrets found your Rosec vaults. Enter the same password you already use: no new vault or password is created. Omasecrets verifies every vault first, saves a private encrypted backup, then keeps using the existing main vault file and password. Other vault files stay untouched."
-                  : (initialized
-                     ? "Enter your vault password to make saved secrets available."
-                     : "Choose a password. Omasecrets cannot recover it if you forget it.")
-            color: "#b8bdc5"
-            wrapMode: Text.WordWrap
-        }
-
-        TextField {
-            id: passwordField
-            Layout.fillWidth: true
-            placeholderText: "Vault password"
-            echoMode: TextInput.Password
-            maximumLength: 1024
-            onAccepted: initialized || legacyVault ? window.submitPassword() : confirmationField.forceActiveFocus()
-        }
-
-        TextField {
-            id: confirmationField
-            Layout.fillWidth: true
-            visible: !initialized && !legacyVault
-            placeholderText: "Confirm password"
-            echoMode: TextInput.Password
-            maximumLength: 1024
-            onAccepted: window.submitPassword()
-        }
-
-        Label {
-            Layout.fillWidth: true
-            text: message || unlockController.error
-            color: "#ff8b82"
-            wrapMode: Text.WordWrap
-            visible: text.length > 0
-        }
-
-        Item { Layout.fillHeight: true }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Item { Layout.fillWidth: true }
-            Button {
-                text: "Cancel"
-                onClicked: {
-                    unlockController.cancel()
-                    Qt.quit()
-                }
+            Label {
+                text: legacyVault ? qsTr("Existing vault found") : (initialized ? qsTr("Unlock your vault") : qsTr("Create your vault"))
+                color: theme.foreground
+                font.pixelSize: 22
+                font.weight: Font.DemiBold
             }
-            Button {
-                id: unlockButton
-                text: legacyVault ? "Use existing vaults" : (initialized ? "Unlock" : "Create vault")
-                highlighted: true
-                onClicked: window.submitPassword()
+
+            Label {
+                Layout.fillWidth: true
+                text: legacyVault
+                      ? qsTr("Omasecrets found your Rosec vaults. Enter the same password you already use: no new vault or password is created. Omasecrets verifies every vault first, saves a private encrypted backup, then keeps using the existing main vault file and password. Other vault files stay untouched.")
+                      : (initialized
+                         ? qsTr("Enter your vault password to make saved secrets available.")
+                         : qsTr("Choose a password. Omasecrets cannot recover it if you forget it."))
+                color: theme.foreground
+                opacity: 0.78
+                wrapMode: Text.WordWrap
+            }
+
+            TextField {
+                id: passwordField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Vault password")
+                echoMode: TextInput.Password
+                maximumLength: 1024
+                onAccepted: initialized || legacyVault ? window.submitPassword() : confirmationField.forceActiveFocus()
+            }
+
+            TextField {
+                id: confirmationField
+                Layout.fillWidth: true
+                visible: !initialized && !legacyVault
+                placeholderText: qsTr("Confirm password")
+                echoMode: TextInput.Password
+                maximumLength: 1024
+                onAccepted: window.submitPassword()
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: message || unlockController.error
+                color: theme.colors.red
+                wrapMode: Text.WordWrap
+                visible: text.length > 0
+            }
+
+            Item { Layout.fillHeight: true }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: qsTr("Cancel")
+                    onClicked: {
+                        unlockController.cancel()
+                        Qt.quit()
+                    }
+                }
+                Button {
+                    id: unlockButton
+                    text: legacyVault ? qsTr("Use existing vaults") : (initialized ? qsTr("Unlock") : qsTr("Create vault"))
+                    highlighted: true
+                    onClicked: window.submitPassword()
+                    contentItem: Label {
+                        text: unlockButton.text
+                        color: theme.accentForeground
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
             }
         }
     }

@@ -49,6 +49,8 @@ target_compile_options(omasecretsd PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_executable(omasecrets-unlock
   src/unlockmain.cpp
+  src/theme.cpp
+  src/theme.h
   src/unlockcontroller.cpp
   src/unlockcontroller.h
   src/UnlockWindow.qml

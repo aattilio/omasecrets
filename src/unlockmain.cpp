@@ -1,10 +1,12 @@
 #include "unlockcontroller.h"
+#include "theme.h"
 
 #include <QGuiApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickStyle>
 
 #include <sodium.h>
 
@@ -12,10 +14,14 @@ int main(int argc, char* argv[]) {
   if (sodium_init() < 0) return 1;
   QGuiApplication app(argc, argv);
   QGuiApplication::setApplicationName(QStringLiteral("omasecrets-unlock"));
+  QGuiApplication::setDesktopFileName(QStringLiteral("omasecrets-unlock"));
+  QQuickStyle::setStyle(QStringLiteral("Material"));
 
   omasecrets::UnlockController controller;
+  Theme theme;
   QQmlApplicationEngine engine;
   engine.rootContext()->setContextProperty(QStringLiteral("unlockController"), &controller);
+  engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
   engine.load(QUrl(QStringLiteral("qrc:/omasecrets/UnlockWindow.qml")));
   if (engine.rootObjects().isEmpty()) return 1;
   auto* window = qobject_cast<QWindow*>(engine.rootObjects().constFirst());
