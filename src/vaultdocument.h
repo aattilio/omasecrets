@@ -52,6 +52,7 @@ class VaultDocument final {
   [[nodiscard]] const SecretItem* item(const QString& objectPath) const;
 
   [[nodiscard]] QString createCollection(QString label);
+  void setCollectionLabel(const QString& objectPath, QString label);
   void setAlias(const QString& alias, const QString& collectionPath);
   [[nodiscard]] QString createItem(const QString& collectionPath, QString label,
                                    QMap<QString, QString> attributes,

@@ -30,10 +30,22 @@ quint64 nowSeconds() {
   return static_cast<quint64>(QDateTime::currentSecsSinceEpoch());
 }
 
+bool isObjectPathComponent(const QString& id) {
+  if (id.isEmpty()) return false;
+  for (const QChar character : id) {
+    const ushort code = character.unicode();
+    if (!((code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') ||
+          (code >= '0' && code <= '9') || code == '_')) {
+      return false;
+    }
+  }
+  return true;
+}
+
 QString idFromPath(const QString& path, const QString& prefix) {
   if (!path.startsWith(prefix) || path.size() <= prefix.size()) return {};
   const QString id = path.mid(prefix.size());
-  if (id.contains('/') || id == "." || id == "..") return {};
+  if (!isObjectPathComponent(id)) return {};
   return id;
 }
 
@@ -144,7 +156,7 @@ VaultDocument VaultDocument::parse(QByteArrayView plaintext) {
     const auto label = requireString(fields, "label");
     validateText(id, 64, "collection id", false);
     validateText(label, kMaxLabelBytes, "collection label", false);
-    if (id.contains('/') || id == "." || id == ".." || document.m_collections.contains(id)) {
+    if (!isObjectPathComponent(id) || document.m_collections.contains(id)) {
       throw std::invalid_argument("invalid or duplicate vault collection id");
     }
     document.m_collections.insert(id, {id, label, requireUnsigned(fields, "created"),
@@ -180,7 +192,8 @@ VaultDocument VaultDocument::parse(QByteArrayView plaintext) {
     validateText(collectionId, 64, "item collection id", false);
     validateText(label, kMaxLabelBytes, "item label", false);
     validateText(contentType, kMaxContentTypeBytes, "content type");
-    if (id.contains('/') || id == "." || id == ".." ||
+    if (!isObjectPathComponent(id) ||
+        !isObjectPathComponent(collectionId) ||
         !document.m_collections.contains(collectionId) ||
         document.item(itemPath(collectionId, id))) {
       throw std::invalid_argument("invalid or duplicate vault item id");
@@ -326,9 +339,18 @@ QString VaultDocument::createCollection(QString label) {
   validateText(label, kMaxLabelBytes, "collection label", false);
   if (m_collections.size() >= kMaxCollections) throw std::length_error("too many vault collections");
   const auto id = QUuid::createUuid().toString(QUuid::Id128);
+  if (!isObjectPathComponent(id)) throw std::invalid_argument("invalid vault collection id");
   const auto now = nowSeconds();
   m_collections.insert(id, {id, std::move(label), now, now});
   return collectionPath(id);
+}
+
+void VaultDocument::setCollectionLabel(const QString& objectPath, QString label) {
+  auto* target = collection(objectPath);
+  if (!target) throw std::invalid_argument("vault collection does not exist");
+  validateText(label, kMaxLabelBytes, "collection label", false);
+  target->label = std::move(label);
+  target->modified = nowSeconds();
 }
 
 void VaultDocument::setAlias(const QString& alias, const QString& collectionObjectPath) {
