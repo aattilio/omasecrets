@@ -33,6 +33,10 @@ bool SecretSessions::close(const QString& path,
   return true;
 }
 
+QStringList SecretSessions::paths() const {
+  return m_ownersByPath.keys();
+}
+
 void SecretSessions::closeOwner(const QString& uniqueBusName) {
   for (auto it = m_ownersByPath.begin(); it != m_ownersByPath.end();) {
     if (it.value() == uniqueBusName) it = m_ownersByPath.erase(it);

@@ -17,6 +17,7 @@ class SecretSessions final {
                            const QString& uniqueBusName) const;
   [[nodiscard]] bool close(const QString& path,
                            const QString& uniqueBusName);
+  [[nodiscard]] QStringList paths() const;
   void closeOwner(const QString& uniqueBusName);
 
  private:
