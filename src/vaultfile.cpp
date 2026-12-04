@@ -79,6 +79,12 @@ ParentDirectory openParent(const QString& path, bool create) {
   }
   Fd fd(::open(nativeDirectory.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW));
   if (fd.get() < 0) fail("open vault directory");
+  struct stat openedDirectory {};
+  if (::fstat(fd.get(), &openedDirectory) < 0) fail("stat opened vault directory");
+  if (!S_ISDIR(openedDirectory.st_mode) || openedDirectory.st_uid != ::geteuid() ||
+      (openedDirectory.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
+    throw std::runtime_error("opened vault directory is not private to this user");
+  }
   const QByteArray nativeFile = nativePath(QFileInfo(path).fileName());
   if (nativeFile == "." || nativeFile == ".." || nativeFile.contains('/')) {
     throw std::invalid_argument("vault file name is invalid");
@@ -88,7 +94,8 @@ ParentDirectory openParent(const QString& path, bool create) {
 
 void verifyRegularPrivateFile(const struct stat& info) {
   if (!S_ISREG(info.st_mode) || info.st_uid != ::geteuid() ||
-      (info.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
+      (info.st_mode & (S_IXUSR | S_IRWXG | S_IRWXO)) != 0 ||
+      (info.st_mode & S_IRUSR) == 0) {
     throw std::runtime_error("vault file must be regular, user-owned, and mode 0600");
   }
 }
