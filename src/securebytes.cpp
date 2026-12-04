@@ -46,6 +46,14 @@ char* SecureBytes::data() { return m_bytes.data(); }
 
 const char* SecureBytes::data() const { return m_bytes.data(); }
 
+void SecureBytes::resize(qsizetype size) {
+  if (size < 0) throw std::invalid_argument("secure buffer size must not be negative");
+  if (size < this->size()) {
+    sodium_memzero(m_bytes.data() + size, static_cast<size_t>(this->size() - size));
+  }
+  m_bytes.resize(static_cast<size_t>(size));
+}
+
 void SecureBytes::clear() noexcept {
   if (!m_bytes.empty()) sodium_memzero(m_bytes.data(), m_bytes.size());
   m_bytes.clear();

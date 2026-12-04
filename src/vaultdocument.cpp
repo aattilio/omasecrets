@@ -380,6 +380,66 @@ QString VaultDocument::createItem(const QString& collectionObjectPath,
   return path;
 }
 
+void VaultDocument::importItem(const QString& collectionObjectPath, QString label,
+                               QMap<QString, QString> attributes, QString contentType,
+                               SecureBytes secret, quint64 created, quint64 modified) {
+  auto* parent = collection(collectionObjectPath);
+  if (!parent) throw std::invalid_argument("vault collection does not exist");
+  if (m_items.size() >= kMaxItems) throw std::length_error("too many vault items");
+  validateText(label, kMaxLabelBytes, "item label", false);
+  validateText(contentType, kMaxContentTypeBytes, "content type");
+  if (secret.size() > kMaxSecretBytes) throw std::length_error("vault item secret is too large");
+  static_cast<void>(encodeAttributes(attributes));
+  const auto id = QUuid::createUuid().toString(QUuid::Id128);
+  const auto path = itemPath(parent->id, id);
+  m_items.emplace_back(id, parent->id, std::move(label), std::move(attributes),
+                       std::move(contentType), std::move(secret), created, modified);
+  parent->modified = std::max(parent->modified, modified);
+  static_cast<void>(path);
+}
+
+SecureBytes VaultDocument::portalSecret(const QString& appId, bool* created) {
+  if (created) *created = false;
+  validateText(appId, 255, "portal application id", false);
+  for (const auto character : appId) {
+    if (character.isSpace() || character.isNull() || character.category() == QChar::Other_Control) {
+      throw std::invalid_argument("portal application id contains invalid characters");
+    }
+  }
+
+  QString collectionObjectPath = collectionForAlias(QStringLiteral("portal"));
+  if (collectionObjectPath.isEmpty()) {
+    collectionObjectPath = createCollection(QStringLiteral("Sandbox application secrets"));
+    setAlias(QStringLiteral("portal"), collectionObjectPath);
+  }
+  const QMap<QString, QString> attributes{
+      {QStringLiteral("omarchy-portal-kind"), QStringLiteral("application-secret")},
+      {QStringLiteral("omarchy-portal-app-id"), appId}};
+  for (const auto& path : search(attributes, collectionObjectPath)) {
+    const auto* existing = item(path);
+    if (!existing || existing->attributes != attributes) continue;
+    if (existing->secret.size() != 32) {
+      throw std::invalid_argument("stored portal application secret has an invalid length");
+    }
+    SecureBytes secret(existing->secret.size());
+    if (!secret.isEmpty()) {
+      const auto bytes = existing->secret.view();
+      std::copy(bytes.begin(), bytes.end(), secret.data());
+    }
+    return secret;
+  }
+
+  SecureBytes secret(32);
+  randombytes_buf(secret.data(), static_cast<size_t>(secret.size()));
+  SecureBytes stored(secret.size());
+  std::copy(secret.view().begin(), secret.view().end(), stored.data());
+  static_cast<void>(createItem(collectionObjectPath, QStringLiteral("Sandbox application secret"),
+                               attributes, QStringLiteral("application/octet-stream"),
+                               std::move(stored)));
+  if (created) *created = true;
+  return secret;
+}
+
 void VaultDocument::updateItem(const QString& objectPath, QString label,
                               QMap<QString, QString> attributes,
                               QString contentType, SecureBytes secret) {

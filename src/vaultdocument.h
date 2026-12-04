@@ -57,6 +57,10 @@ class VaultDocument final {
   [[nodiscard]] QString createItem(const QString& collectionPath, QString label,
                                    QMap<QString, QString> attributes,
                                    QString contentType, SecureBytes secret);
+  void importItem(const QString& collectionPath, QString label,
+                  QMap<QString, QString> attributes, QString contentType,
+                  SecureBytes secret, quint64 created, quint64 modified);
+  [[nodiscard]] SecureBytes portalSecret(const QString& appId, bool* created = nullptr);
   void updateItem(const QString& objectPath, QString label,
                   QMap<QString, QString> attributes, QString contentType,
                   SecureBytes secret);

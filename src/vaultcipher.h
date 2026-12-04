@@ -40,6 +40,8 @@ struct OpenedVault {
 
 class VaultCipher final {
  public:
+  [[nodiscard]] static bool isNativeCiphertext(QByteArrayView ciphertext);
+
   // The decrypted document key remains in locked-session memory and is erased
   // when its VaultKey is destroyed. Password and plaintext are views owned by
   // the caller and must be cleared after use.

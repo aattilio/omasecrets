@@ -88,8 +88,8 @@ ParentDirectory openParent(const QString& path, bool create) {
   struct stat openedDirectory {};
   if (::fstat(fd.get(), &openedDirectory) < 0) fail("stat opened vault directory");
   if (!S_ISDIR(openedDirectory.st_mode) || openedDirectory.st_uid != ::geteuid() ||
-      (openedDirectory.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
-    throw std::runtime_error("opened vault directory is not private to this user");
+      (openedDirectory.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+    throw std::runtime_error("opened vault directory is writable by another user");
   }
   const QByteArray nativeFile = nativePath(QFileInfo(path).fileName());
   if (nativeFile == "." || nativeFile == ".." || nativeFile.contains('/')) {
@@ -153,6 +153,18 @@ std::optional<QByteArray> VaultFile::read(const QString& path) {
     }
   }
   return data;
+}
+
+bool VaultFile::backup(const QString& sourcePath, const QString& backupPath) {
+  const auto original = read(sourcePath);
+  if (!original) return false;
+  if (read(backupPath)) throw std::runtime_error("vault backup path already exists");
+  write(backupPath, *original);
+  const auto backup = read(backupPath);
+  if (!backup || *backup != *original) {
+    throw std::runtime_error("encrypted vault backup verification failed");
+  }
+  return true;
 }
 
 void VaultFile::write(const QString& path, QByteArrayView ciphertext) {

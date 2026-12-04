@@ -4,8 +4,10 @@ project(omasecrets LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core DBus)
+find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 
@@ -22,13 +24,21 @@ add_library(omasecrets-core STATIC
   src/vaultfile.h
   src/vaultcipher.cpp
   src/vaultcipher.h
+  src/legacyvaults.cpp
+  src/legacyvaults.h
+  src/rosecmigration.cpp
+  src/rosecmigration.h
+  src/vaultlocation.cpp
+  src/vaultlocation.h
 )
-target_link_libraries(omasecrets-core PUBLIC Qt6::Core PkgConfig::SODIUM)
+target_link_libraries(omasecrets-core PUBLIC Qt6::Core OpenSSL::Crypto PkgConfig::SODIUM)
 target_compile_options(omasecrets-core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(omasecrets-service STATIC
   src/secretservice.cpp
   src/secretservice.h
+  src/secretvalue.cpp
+  src/secretvalue.h
 )
 target_link_libraries(omasecrets-service PUBLIC omasecrets-core Qt6::DBus)
 target_compile_options(omasecrets-service PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -37,8 +47,30 @@ add_executable(omasecretsd src/daemonmain.cpp)
 target_link_libraries(omasecretsd PRIVATE omasecrets-service Qt6::Core Qt6::DBus)
 target_compile_options(omasecretsd PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
+add_executable(omasecrets-unlock
+  src/unlockmain.cpp
+  src/unlockcontroller.cpp
+  src/unlockcontroller.h
+  src/UnlockWindow.qml
+  src/unlock.qrc
+)
+target_link_libraries(omasecrets-unlock PRIVATE
+  Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus
+  PkgConfig::SODIUM)
+target_compile_options(omasecrets-unlock PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 include(GNUInstallDirs)
-install(TARGETS omasecrets-core ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(TARGETS omasecretsd RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES src/securebytes.h src/secretsessions.h src/vaultcipher.h src/vaultdocument.h src/vaultfile.h src/vaultsession.h
-  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/omasecrets)
+install(TARGETS omasecretsd omasecrets-unlock RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omasecrets)
+install(FILES DESIGN.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(FILES share/org.freedesktop.secrets.service
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
+install(FILES share/org.freedesktop.impl.portal.desktop.omasecrets.service
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
+install(FILES share/org.omarchy.SecretsUnlock.service
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
+install(FILES share/omasecrets.portal
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals)
+install(FILES share/omasecrets-unlock.desktop
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES share/omasecrets-unlock-autostart.desktop DESTINATION /etc/xdg/autostart)

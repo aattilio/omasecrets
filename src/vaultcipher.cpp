@@ -136,6 +136,11 @@ VaultKey::VaultKey(SecureBytes material,
       m_opsLimit(opsLimit),
       m_memLimit(memLimit) {}
 
+bool VaultCipher::isNativeCiphertext(QByteArrayView ciphertext) {
+  return ciphertext.size() >= static_cast<qsizetype>(kMagic.size()) &&
+         std::equal(kMagic.cbegin(), kMagic.cend(), ciphertext.cbegin());
+}
+
 SealedVault VaultCipher::seal(QByteArrayView password, QByteArrayView plaintext) {
   if (!initializeSodium()) {
     throw std::runtime_error("libsodium initialization failed");

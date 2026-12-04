@@ -15,6 +15,13 @@ VaultSession::~VaultSession() { lock(); }
 
 bool VaultSession::exists() const { return VaultFile::read(m_path).has_value(); }
 
+bool VaultSession::nativeFormatExists() const {
+  const auto ciphertext = VaultFile::read(m_path);
+  return ciphertext && VaultCipher::isNativeCiphertext(*ciphertext);
+}
+
+const QString& VaultSession::path() const { return m_path; }
+
 bool VaultSession::unlocked() const { return m_key.has_value(); }
 
 QByteArrayView VaultSession::document() const {
@@ -25,6 +32,15 @@ QByteArrayView VaultSession::document() const {
 void VaultSession::create(SecureBytes password, SecureBytes initialDocument) {
   if (unlocked()) throw std::logic_error("vault is already unlocked");
   if (exists()) throw std::runtime_error("vault already exists");
+  auto sealed = VaultCipher::seal(password.view(), initialDocument.view());
+  VaultFile::write(m_path, sealed.ciphertext);
+  m_key.emplace(std::move(sealed.key));
+  m_document = std::move(initialDocument);
+}
+
+void VaultSession::adoptExisting(SecureBytes password, SecureBytes initialDocument) {
+  if (unlocked()) throw std::logic_error("vault is already unlocked");
+  if (!exists()) throw std::runtime_error("existing vault disappeared before adoption");
   auto sealed = VaultCipher::seal(password.view(), initialDocument.view());
   VaultFile::write(m_path, sealed.ciphertext);
   m_key.emplace(std::move(sealed.key));

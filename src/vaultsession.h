@@ -18,10 +18,13 @@ class VaultSession final {
   VaultSession& operator=(const VaultSession&) = delete;
 
   [[nodiscard]] bool exists() const;
+  [[nodiscard]] bool nativeFormatExists() const;
+  [[nodiscard]] const QString& path() const;
   [[nodiscard]] bool unlocked() const;
   [[nodiscard]] QByteArrayView document() const;
 
   void create(SecureBytes password, SecureBytes initialDocument);
+  void adoptExisting(SecureBytes password, SecureBytes initialDocument);
   [[nodiscard]] bool unlock(SecureBytes password);
   void replaceDocument(SecureBytes document);
   void lock() noexcept;

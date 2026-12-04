@@ -20,6 +20,7 @@ class SecureBytes final {
   [[nodiscard]] bool isEmpty() const;
   [[nodiscard]] char* data();
   [[nodiscard]] const char* data() const;
+  void resize(qsizetype size);
   void clear() noexcept;
 
  private:

@@ -1,8 +1,18 @@
 #pragma once
 
 #include "secretsessions.h"
+#include "vaultdocument.h"
+#include "vaultsession.h"
 
+#include <QElapsedTimer>
 #include <QDBusVirtualObject>
+#include <QDBusObjectPath>
+#include <QList>
+#include <QMap>
+
+#include <QtGlobal>
+
+#include <optional>
 
 namespace omasecrets {
 
@@ -10,7 +20,7 @@ class SecretService final : public QDBusVirtualObject {
   Q_OBJECT
 
  public:
-  explicit SecretService(QObject* parent = nullptr);
+  explicit SecretService(QString vaultPath, QObject* parent = nullptr);
 
   [[nodiscard]] QString introspect(const QString& path) const override;
   bool handleMessage(const QDBusMessage& message,
@@ -19,9 +29,34 @@ class SecretService final : public QDBusVirtualObject {
  public slots:
   void onNameOwnerChanged(const QString& name, const QString& oldOwner,
                           const QString& newOwner);
+  void onPrepareForSleep(bool goingToSleep);
 
  private:
+  struct PendingPrompt final {
+    QString owner;
+    QStringList objectPaths;
+  };
+
+  [[nodiscard]] bool initializeVault(QByteArray password);
+  [[nodiscard]] bool importRosecVault(QByteArray password);
+  [[nodiscard]] bool unlockVault(QByteArray password);
+  [[nodiscard]] QString createUnlockPrompt(const QString& owner,
+                                           QStringList objectPaths);
+  void completeUnlockPrompts(const QDBusConnection& connection);
+  void completePrompt(const QDBusConnection& connection, const QString& path,
+                      bool dismissed, const QList<QDBusObjectPath>& unlocked);
+  void presentUnlockUi();
+  void emitLockStateChanged(bool locked);
+  void persistDocument();
+  void lockVault() noexcept;
+
   SecretSessions m_sessions;
+  VaultSession m_vault;
+  std::optional<VaultDocument> m_document;
+  QMap<QString, PendingPrompt> m_prompts;
+  int m_failedUnlockAttempts = 0;
+  qint64 m_nextUnlockAttemptMs = 0;
+  QElapsedTimer m_unlockClock;
 };
 
 }  // namespace omasecrets
