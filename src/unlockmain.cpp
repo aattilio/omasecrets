@@ -12,6 +12,7 @@
 
 int main(int argc, char* argv[]) {
   if (sodium_init() < 0) return 1;
+  qputenv("QT_QPA_PLATFORMTHEME", "generic");
   QGuiApplication app(argc, argv);
   QGuiApplication::setApplicationName(QStringLiteral("omasecrets-unlock"));
   QGuiApplication::setDesktopFileName(QStringLiteral("omasecrets-unlock"));
