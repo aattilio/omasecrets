@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 project(omasecrets LANGUAGES CXX)
 
+option(OMASECRETS_BUILD_TESTS "Build Omasecrets migration tests" OFF)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -32,6 +34,7 @@ add_library(omasecrets-core STATIC
   src/vaultlocation.h
 )
 target_link_libraries(omasecrets-core PUBLIC Qt6::Core OpenSSL::Crypto PkgConfig::SODIUM)
+target_include_directories(omasecrets-core PUBLIC src)
 target_compile_options(omasecrets-core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(omasecrets-service STATIC
@@ -60,6 +63,18 @@ target_link_libraries(omasecrets-unlock PRIVATE
   Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus
   PkgConfig::SODIUM)
 target_compile_options(omasecrets-unlock PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+if(OMASECRETS_BUILD_TESTS)
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
+  enable_testing()
+  add_executable(omasecrets-migration-tests tests/test_vault_migration.cpp)
+  target_link_libraries(omasecrets-migration-tests PRIVATE
+    omasecrets-service Qt6::Core Qt6::DBus Qt6::Test OpenSSL::Crypto PkgConfig::SODIUM)
+  target_compile_options(omasecrets-migration-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_test(NAME omasecrets-migration
+    COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:omasecrets-migration-tests>)
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS omasecretsd omasecrets-unlock RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

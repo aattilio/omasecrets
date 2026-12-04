@@ -23,8 +23,8 @@ bool isPrivateUserFile(const QFileInfo& info) {
 }
 
 QString configPath() {
-  return QStandardPaths::writableLocation(QStandardPaths::HomeLocation) +
-         QStringLiteral("/.config/rosec/config.toml");
+  return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
+         QStringLiteral("/rosec/config.toml");
 }
 
 QString parseString(const QString& line, const QString& key) {
