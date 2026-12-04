@@ -21,6 +21,7 @@ constexpr quint64 kMaxMemLimit = 128ULL * 1024 * 1024;
 constexpr qsizetype kHeaderSize = 4 + 2 + 4 + 8 + crypto_pwhash_SALTBYTES +
                                   crypto_aead_xchacha20poly1305_ietf_NPUBBYTES + 4;
 constexpr qsizetype kMaxPlaintextSize = 64 * 1024 * 1024;
+constexpr qsizetype kMaxPasswordSize = 1024;
 
 bool initializeSodium() {
   static const bool initialized = sodium_init() >= 0;
@@ -142,6 +143,9 @@ SealedVault VaultCipher::seal(QByteArrayView password, QByteArrayView plaintext)
   if (password.isEmpty()) {
     throw std::invalid_argument("vault password must not be empty");
   }
+  if (password.size() > kMaxPasswordSize) {
+    throw std::length_error("vault password exceeds the 1024-byte limit");
+  }
   std::array<unsigned char, crypto_pwhash_SALTBYTES> salt{};
   randombytes_buf(salt.data(), salt.size());
   const QByteArrayView saltView(reinterpret_cast<const char*>(salt.data()), salt.size());
@@ -156,6 +160,9 @@ std::optional<OpenedVault> VaultCipher::open(QByteArrayView password,
                                               QByteArrayView ciphertext) {
   if (!initializeSodium()) {
     throw std::runtime_error("libsodium initialization failed");
+  }
+  if (password.size() > kMaxPasswordSize) {
+    throw std::length_error("vault password exceeds the 1024-byte limit");
   }
   if (ciphertext.size() < kHeaderSize + crypto_aead_xchacha20poly1305_ietf_ABYTES ||
       ciphertext.size() > kHeaderSize + kMaxPlaintextSize +
