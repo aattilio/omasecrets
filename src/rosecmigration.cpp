@@ -265,7 +265,7 @@ SecureBytes unwrapKey(const QJsonObject& entry, QByteArrayView password) {
   return unwrapped;
 }
 
-ParsedVault openVault(const RosecVaultProvider& provider, QByteArrayView password) {
+ParsedVault openVault(const LegacyVaultProvider& provider, QByteArrayView password) {
   const auto ciphertext = VaultFile::read(provider.path);
   if (!ciphertext || ciphertext->isEmpty() || ciphertext->size() > kMaxVaultBytes) {
     throw std::runtime_error("a configured Rosec vault could not be read safely");
@@ -343,7 +343,7 @@ QString requiredItemString(const QJsonObject& item, const char* field) {
   return value.toString();
 }
 
-void importProvider(VaultDocument& destination, const RosecVaultProvider& provider,
+void importProvider(VaultDocument& destination, const LegacyVaultProvider& provider,
                     QByteArrayView password) {
   if (provider.kind != QStringLiteral("local") || provider.path.isEmpty()) {
     throw std::runtime_error("a configured Rosec provider is not supported for migration");
@@ -430,7 +430,7 @@ void importProvider(VaultDocument& destination, const RosecVaultProvider& provid
 
 }  // namespace
 
-VaultDocument importRosecVaults(const QVector<RosecVaultProvider>& providers,
+VaultDocument importRosecVaults(const QVector<LegacyVaultProvider>& providers,
                                 QByteArrayView password) {
   if (providers.isEmpty() || providers.size() > kMaxProviders || password.isEmpty() ||
       password.size() > 1024) {

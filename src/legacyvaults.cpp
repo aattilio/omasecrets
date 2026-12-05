@@ -1,5 +1,8 @@
 #include "legacyvaults.h"
 
+#include "gnomekeyringmigration.h"
+#include "legacyserviceimport.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -103,7 +106,7 @@ bool includedConfigHasProviders(const QString& path, int depth, int& reads,
 
 }  // namespace
 
-QVector<RosecVaultProvider> configuredRosecVaults() {
+QVector<LegacyVaultProvider> configuredLegacyVaults() {
   const QFileInfo configInfo(configPath());
   if (!isPrivateUserFile(configInfo)) return {};
 
@@ -134,8 +137,8 @@ QVector<RosecVaultProvider> configuredRosecVaults() {
     }
   }
 
-  QVector<RosecVaultProvider> providers;
-  RosecVaultProvider current;
+  QVector<LegacyVaultProvider> providers;
+  LegacyVaultProvider current;
   QString kind;
   bool insideProvider = false;
   enum class Section { Other, Provider, ProviderOptions, Collection };
@@ -200,14 +203,17 @@ QVector<RosecVaultProvider> configuredRosecVaults() {
   return providers;
 }
 
-bool hasExistingRosecVaults() {
-  // A remaining Rosec config is itself evidence of a store that needs careful
-  // adoption. If it cannot be parsed safely, block empty initialization.
-  return QFileInfo::exists(configPath()) || !configuredRosecVaults().isEmpty();
+bool hasExistingLegacyVaults() {
+  // A remaining provider config is itself evidence of a store that needs
+  // careful adoption. If it cannot be parsed safely, block empty
+  // initialization. Keyring files and any running Secret Service provider
+  // count the same way: legacy storage that must be imported, not skipped.
+  return QFileInfo::exists(configPath()) || !configuredLegacyVaults().isEmpty() ||
+         hasExistingGnomeKeyrings() || externalSecretServicePresent();
 }
 
-QString primaryRosecVaultPath() {
-  const auto providers = configuredRosecVaults();
+QString primaryLegacyVaultPath() {
+  const auto providers = configuredLegacyVaults();
   for (const auto& provider : providers) {
     if (provider.kind == QStringLiteral("local") &&
         provider.id == QStringLiteral("default_keyring") && !provider.path.isEmpty()) {

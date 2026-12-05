@@ -78,7 +78,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: legacyVault
-                      ? qsTr("Omasecrets found your Rosec vaults. Enter the same password you already use: no new vault or password is created. Omasecrets verifies every vault first, saves a private encrypted backup, then keeps using the existing main vault file and password. Other vault files stay untouched.")
+                      ? qsTr("Omasecrets found existing secret storage. Enter the same password you already use: vault files are adopted in place, keyring files and any running secret service are read, and everything lands in one vault. A private encrypted backup is saved first; the original files stay untouched.")
                       : (legacyKeyrings
                          ? qsTr("Omasecrets found your GNOME Keyring files. Enter the password that unlocks them: every keyring is verified first, then its items are copied into your new vault. The original keyring files stay untouched.")
                          : (initialized
@@ -130,8 +130,8 @@ ApplicationWindow {
                 }
                 Button {
                     id: unlockButton
-                    text: legacyVault ? qsTr("Use existing vaults")
-                      : (legacyKeyrings ? qsTr("Import keyrings") : (initialized ? qsTr("Unlock") : qsTr("Create vault")))
+                    text: (legacyVault || legacyKeyrings) ? qsTr("Import secrets")
+                      : (initialized ? qsTr("Unlock") : qsTr("Create vault"))
                     highlighted: true
                     onClicked: window.submitPassword()
                     contentItem: Label {

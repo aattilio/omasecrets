@@ -58,7 +58,7 @@ QString defaultVaultPath() {
 QString preferredVaultPath() {
   const auto remembered = readRememberedPath();
   if (!remembered.isEmpty()) return remembered;
-  const auto legacy = primaryRosecVaultPath();
+  const auto legacy = primaryLegacyVaultPath();
   return legacy.isEmpty() ? defaultVaultPath() : legacy;
 }
 

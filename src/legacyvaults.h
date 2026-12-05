@@ -5,19 +5,26 @@
 
 namespace omasecrets {
 
-struct RosecVaultProvider final {
+struct LegacyVaultProvider final {
   QString id;
   QString kind;
   QString path;
   QString collection;
 };
 
-// Reads local providers from Rosec's TOML config and keeps only private,
-// user-owned vault files. Unknown provider types are not treated as local.
-[[nodiscard]] QVector<RosecVaultProvider> configuredRosecVaults();
-[[nodiscard]] QString primaryRosecVaultPath();
+// Lists every recognized legacy vault file the user still owns: vault files
+// declared in local provider configuration (Rosec's TOML config is one such
+// source) plus the keyring files GNOME Keyring keeps. Unknown formats and
+// non-private files are ignored. Omasecrets itself is agnostic: any provider
+// owning the standard secrets name is detected the same way.
+[[nodiscard]] QVector<LegacyVaultProvider> configuredLegacyVaults();
 
-// Prevents first-run initialization from silently creating an empty replacement.
-[[nodiscard]] bool hasExistingRosecVaults();
+// The legacy vault file that would be adopted in place, if any.
+[[nodiscard]] QString primaryLegacyVaultPath();
+
+// Prevents first-run initialization from silently creating an empty
+// replacement while legacy secret storage is still around: vault files,
+// GNOME Keyring files, or a running Secret Service provider.
+[[nodiscard]] bool hasExistingLegacyVaults();
 
 }  // namespace omasecrets
