@@ -20,13 +20,15 @@ class SecretService final : public QDBusVirtualObject {
   Q_OBJECT
 
  public:
-  explicit SecretService(QString vaultPath, QObject* parent = nullptr);
+  explicit SecretService(QString vaultPath, bool externalServiceAtStartup,
+                         QObject* parent = nullptr);
 
   [[nodiscard]] QString introspect(const QString& path) const override;
   bool handleMessage(const QDBusMessage& message,
                      const QDBusConnection& connection) override;
 
  public slots:
+  void claimServiceNameIfAvailable();
   void onNameOwnerChanged(const QString& name, const QString& oldOwner,
                           const QString& newOwner);
   void onPrepareForSleep(bool goingToSleep);
