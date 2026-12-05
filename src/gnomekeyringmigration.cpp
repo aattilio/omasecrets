@@ -165,6 +165,7 @@ SecureBytes aesCbcDecrypt(QByteArrayView encrypted, const KeyMaterial& material)
   EVP_CIPHER_CTX* context = EVP_CIPHER_CTX_new();
   if (!context) throw std::runtime_error("GNOME Keyring decryption failed");
   int written = 0;
+  int finalWritten = 0;
   bool ok = EVP_DecryptInit_ex(context, EVP_aes_128_cbc(), nullptr,
       reinterpret_cast<const unsigned char*>(material.key.view().data()),
       reinterpret_cast<const unsigned char*>(material.iv.view().data())) == 1 &&
@@ -172,7 +173,11 @@ SecureBytes aesCbcDecrypt(QByteArrayView encrypted, const KeyMaterial& material)
       EVP_DecryptUpdate(context,
           reinterpret_cast<unsigned char*>(plaintext.data()), &written,
           reinterpret_cast<const unsigned char*>(encrypted.data()),
-          static_cast<int>(encrypted.size())) == 1;
+          static_cast<int>(encrypted.size())) == 1 &&
+      EVP_DecryptFinal_ex(context,
+          reinterpret_cast<unsigned char*>(plaintext.data()) + written,
+          &finalWritten) == 1 &&
+      written + finalWritten == encrypted.size();
   EVP_CIPHER_CTX_free(context);
   if (!ok) throw std::runtime_error("GNOME Keyring decryption failed");
   return plaintext;
