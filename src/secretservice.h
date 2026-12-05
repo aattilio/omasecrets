@@ -39,6 +39,7 @@ class SecretService final : public QDBusVirtualObject {
 
   [[nodiscard]] bool initializeVault(QByteArray password);
   [[nodiscard]] bool importRosecVault(QByteArray password);
+  [[nodiscard]] bool importGnomeKeyringVault(QByteArray password);
   [[nodiscard]] bool unlockVault(QByteArray password);
   [[nodiscard]] QString createUnlockPrompt(const QString& owner,
                                            QStringList objectPaths);

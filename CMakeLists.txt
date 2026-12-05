@@ -26,6 +26,8 @@ add_library(omasecrets-core STATIC
   src/vaultfile.h
   src/vaultcipher.cpp
   src/vaultcipher.h
+  src/gnomekeyringmigration.cpp
+  src/gnomekeyringmigration.h
   src/legacyvaults.cpp
   src/legacyvaults.h
   src/rosecmigration.cpp
@@ -67,6 +69,8 @@ target_compile_options(omasecrets-unlock PRIVATE -Wall -Wextra -Wpedantic -Werro
 if(OMASECRETS_BUILD_TESTS)
   find_package(Qt6 REQUIRED COMPONENTS Test)
   find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
+  find_program(DBUS_CALLER gdbus REQUIRED)
+  find_program(SECRET_TOOL secret-tool REQUIRED)
   enable_testing()
   add_executable(omasecrets-migration-tests tests/test_vault_migration.cpp)
   target_link_libraries(omasecrets-migration-tests PRIVATE
@@ -74,6 +78,10 @@ if(OMASECRETS_BUILD_TESTS)
   target_compile_options(omasecrets-migration-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
   add_test(NAME omasecrets-migration
     COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:omasecrets-migration-tests>)
+  add_test(NAME omasecrets-secret-service
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/secret-tool-smoke.sh
+            $<TARGET_FILE:omasecretsd> ${DBUS_CALLER} ${SECRET_TOOL})
+  set_tests_properties(omasecrets-secret-service PROPERTIES TIMEOUT 30)
 endif()
 
 include(GNUInstallDirs)
