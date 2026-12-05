@@ -1594,6 +1594,10 @@ void SecretService::onNameOwnerChanged(const QString& name,
   if (!oldOwner.isEmpty() && newOwner.isEmpty()) {
     m_sessions.closeOwner(oldOwner);
     if (name == oldOwner) {
+      for (auto it = m_pendingSearches.begin(); it != m_pendingSearches.end();) {
+        if (it->message.service() == oldOwner) it = m_pendingSearches.erase(it);
+        else ++it;
+      }
       for (auto it = m_prompts.begin(); it != m_prompts.end();) {
         if (it->owner == oldOwner) it = m_prompts.erase(it);
         else ++it;
