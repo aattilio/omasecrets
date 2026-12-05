@@ -38,6 +38,7 @@ constexpr char kSessionPrefix[] = "/org/freedesktop/secrets/session/";
 constexpr char kServiceInterface[] = "org.freedesktop.Secret.Service";
 constexpr char kSessionInterface[] = "org.freedesktop.Secret.Session";
 constexpr qsizetype kMaxPendingPrompts = 32;
+constexpr qsizetype kMaxPendingSearches = 64;
 
 QString serviceIntrospection() {
   return QStringLiteral(
@@ -599,6 +600,28 @@ void SecretService::completeUnlockPrompts(const QDBusConnection& connection) {
   }
 }
 
+void SecretService::completePendingSearches() {
+  if (!m_document || !m_vault.unlocked()) return;
+  const auto pending = std::exchange(m_pendingSearches, {});
+  for (const auto& search : pending) {
+    const auto paths = m_document->search(search.attributes);
+    QList<QDBusObjectPath> unlockedItems;
+    for (const auto& path : paths) unlockedItems.append(QDBusObjectPath(path));
+    const QList<QVariant> output{QVariant::fromValue(unlockedItems),
+                                 QVariant::fromValue(QList<QDBusObjectPath>{})};
+    static_cast<void>(search.connection.send(search.message.createReply(output)));
+  }
+}
+
+void SecretService::failPendingSearches() {
+  const auto pending = std::exchange(m_pendingSearches, {});
+  for (const auto& search : pending) {
+    static_cast<void>(search.connection.send(search.message.createErrorReply(
+        QStringLiteral("org.freedesktop.Secret.Error.IsLocked"),
+        QStringLiteral("the vault unlock was cancelled"))));
+  }
+}
+
 void SecretService::presentUnlockUi() {
   auto request = QDBusMessage::createMethodCall(
       QStringLiteral("org.omarchy.SecretsUnlock"),
@@ -951,6 +974,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       if (result) {
         claimServiceNameIfAvailable();
         completeUnlockPrompts(connection);
+        completePendingSearches();
       }
       static_cast<void>(connection.send(message.createReply(QVariant(result))));
       return true;
@@ -961,6 +985,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       for (const auto& promptPath : prompts) {
         completePrompt(connection, promptPath, true, {});
       }
+      failPendingSearches();
       static_cast<void>(connection.send(message.createReply()));
       return true;
     }
@@ -974,6 +999,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       for (const auto& promptPath : prompts) {
         completePrompt(connection, promptPath, true, {});
       }
+      failPendingSearches();
       static_cast<void>(connection.send(message.createReply()));
       return true;
     }
@@ -990,6 +1016,26 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("SearchItems expects a string attribute map"));
       }
       const auto attributes = dbusMap<QMap<QString, QString>>(arguments.at(0));
+      if (!m_vault.unlocked()) {
+        bool vaultExists = false;
+        try {
+          vaultExists = m_vault.exists();
+        } catch (...) {
+          return sendError(message, connection,
+                           QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                           QStringLiteral("the vault could not be read"));
+        }
+        if (vaultExists) {
+          if (m_pendingSearches.size() >= kMaxPendingSearches) {
+            return sendError(message, connection,
+                             QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                             QStringLiteral("too many locked lookups are pending"));
+          }
+          m_pendingSearches.append(PendingSearch{connection, message, attributes});
+          presentUnlockUi();
+          return true;
+        }
+      }
       QStringList paths;
       if (m_document) paths = m_document->search(attributes);
       QList<QDBusObjectPath> unlockedItems;
