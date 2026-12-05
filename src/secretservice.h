@@ -5,6 +5,8 @@
 #include "vaultsession.h"
 
 #include <QElapsedTimer>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDBusVirtualObject>
 #include <QDBusObjectPath>
 #include <QList>
@@ -38,6 +40,11 @@ class SecretService final : public QDBusVirtualObject {
     QString owner;
     QStringList objectPaths;
   };
+  struct PendingSearch final {
+    QDBusConnection connection;
+    QDBusMessage message;
+    QMap<QString, QString> attributes;
+  };
 
   [[nodiscard]] bool initializeVault(QByteArray password);
   [[nodiscard]] bool importRosecVault(QByteArray password);
@@ -48,6 +55,8 @@ class SecretService final : public QDBusVirtualObject {
   [[nodiscard]] QString createUnlockPrompt(const QString& owner,
                                            QStringList objectPaths);
   void completeUnlockPrompts(const QDBusConnection& connection);
+  void completePendingSearches();
+  void failPendingSearches();
   void completePrompt(const QDBusConnection& connection, const QString& path,
                       bool dismissed, const QList<QDBusObjectPath>& unlocked);
   void presentUnlockUi();
@@ -59,6 +68,7 @@ class SecretService final : public QDBusVirtualObject {
   VaultSession m_vault;
   std::optional<VaultDocument> m_document;
   QMap<QString, PendingPrompt> m_prompts;
+  QList<PendingSearch> m_pendingSearches;
   int m_failedUnlockAttempts = 0;
   qint64 m_nextUnlockAttemptMs = 0;
   bool m_externalServiceAtStartup = false;

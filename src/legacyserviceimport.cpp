@@ -15,6 +15,7 @@
 #include <QStringList>
 #include <QVariant>
 #include <QVariantMap>
+#include <QMetaType>
 
 #include <sodium.h>
 
@@ -82,14 +83,22 @@ quint64 readTimeProperty(const QString& path, const char* name) {
 }
 
 QMap<QString, QString> readAttributes(const QString& path) {
-  QMap<QString, QString> attributes;
+  QVariant value;
   try {
-    const QVariantMap map = readProperty(path, kItemInterface, "Attributes").toMap();
-    for (auto entry = map.cbegin(); entry != map.cend(); ++entry) {
-      attributes.insert(entry.key(), entry.value().toString());
-    }
+    value = readProperty(path, kItemInterface, "Attributes");
   } catch (const std::exception&) {
+    throw std::runtime_error("a running secret service item's attributes could not be read");
   }
+  if (value.metaType() == QMetaType::fromType<QDBusArgument>()) {
+    return qdbus_cast<QMap<QString, QString>>(value.value<QDBusArgument>());
+  }
+  if (value.metaType() != QMetaType::fromType<QVariantMap>()) {
+    throw std::runtime_error("a running secret service item's attributes have an invalid type");
+  }
+  QMap<QString, QString> attributes;
+  const QVariantMap map = value.toMap();
+  for (auto entry = map.cbegin(); entry != map.cend(); ++entry)
+    attributes.insert(entry.key(), entry.value().toString());
   return attributes;
 }
 
@@ -145,9 +154,8 @@ int importSecretServiceItems(VaultDocument& document) {
   }
   const auto closeSession = qScopeGuard([sessionPath] {
     auto close = QDBusMessage::createMethodCall(
-        QString::fromLatin1(kServiceName), QString::fromLatin1(kRootPath),
-        QString::fromLatin1(kServiceInterface), QStringLiteral("CloseSession"));
-    close << QVariant::fromValue(QDBusObjectPath(sessionPath));
+        QString::fromLatin1(kServiceName), sessionPath,
+        QStringLiteral("org.freedesktop.Secret.Session"), QStringLiteral("Close"));
     static_cast<void>(QDBusConnection::sessionBus().call(close));
   });
 
