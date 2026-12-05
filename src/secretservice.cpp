@@ -39,6 +39,7 @@ constexpr char kServiceInterface[] = "org.freedesktop.Secret.Service";
 constexpr char kSessionInterface[] = "org.freedesktop.Secret.Session";
 constexpr qsizetype kMaxPendingPrompts = 32;
 constexpr qsizetype kMaxPendingSearches = 64;
+constexpr qsizetype kMaxPendingRequests = 64;
 
 QString serviceIntrospection() {
   return QStringLiteral(
@@ -622,6 +623,31 @@ void SecretService::failPendingSearches() {
   }
 }
 
+void SecretService::completePendingRequests() {
+  if (!m_document || !m_vault.unlocked()) return;
+  const auto pending = std::exchange(m_pendingRequests, {});
+  for (const auto& request : pending) {
+    static_cast<void>(handleMessage(request.message, request.connection));
+  }
+}
+
+void SecretService::failPendingRequests() {
+  const auto pending = std::exchange(m_pendingRequests, {});
+  for (const auto& request : pending) {
+    if (request.message.interface() == QStringLiteral("org.freedesktop.impl.portal.Secret") &&
+        request.message.member() == QStringLiteral("RetrieveSecret")) {
+      const QList<QVariant> output{QVariant::fromValue(quint32(1)),
+                                   QVariant::fromValue(QVariantMap{})};
+      static_cast<void>(request.connection.send(request.message.createReply(output)));
+      continue;
+    }
+    static_cast<void>(request.connection.send(request.message.createErrorReply(
+        QStringLiteral("org.freedesktop.Secret.Error.IsLocked"),
+        QStringLiteral("the vault unlock was cancelled"))));
+  }
+}
+
+
 void SecretService::presentUnlockUi() {
   auto request = QDBusMessage::createMethodCall(
       QStringLiteral("org.omarchy.SecretsUnlock"),
@@ -776,6 +802,16 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                        QStringLiteral("application id or secret descriptor is invalid"));
     }
 
+    if (!m_vault.unlocked() || !m_document) {
+      if (m_pendingRequests.size() >= kMaxPendingRequests) {
+        return sendError(message, connection,
+                         QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                         QStringLiteral("too many first-use requests are pending"));
+      }
+      m_pendingRequests.append(PendingRequest{connection, message});
+      presentUnlockUi();
+      return true;
+    }
     uint response = 2;
     QVariantMap results;
     if (m_vault.unlocked() && m_document) {
@@ -975,6 +1011,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
         claimServiceNameIfAvailable();
         completeUnlockPrompts(connection);
         completePendingSearches();
+        completePendingRequests();
       }
       static_cast<void>(connection.send(message.createReply(QVariant(result))));
       return true;
@@ -986,6 +1023,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
         completePrompt(connection, promptPath, true, {});
       }
       failPendingSearches();
+      failPendingRequests();
       static_cast<void>(connection.send(message.createReply()));
       return true;
     }
@@ -1000,6 +1038,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
         completePrompt(connection, promptPath, true, {});
       }
       failPendingSearches();
+      failPendingRequests();
       static_cast<void>(connection.send(message.createReply()));
       return true;
     }
@@ -1017,24 +1056,21 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       }
       const auto attributes = dbusMap<QMap<QString, QString>>(arguments.at(0));
       if (!m_vault.unlocked()) {
-        bool vaultExists = false;
         try {
-          vaultExists = m_vault.exists();
+          static_cast<void>(m_vault.exists());
         } catch (...) {
           return sendError(message, connection,
                            QStringLiteral("org.freedesktop.Secret.Error.Failed"),
                            QStringLiteral("the vault could not be read"));
         }
-        if (vaultExists) {
-          if (m_pendingSearches.size() >= kMaxPendingSearches) {
-            return sendError(message, connection,
-                             QStringLiteral("org.freedesktop.Secret.Error.Failed"),
-                             QStringLiteral("too many locked lookups are pending"));
-          }
-          m_pendingSearches.append(PendingSearch{connection, message, attributes});
-          presentUnlockUi();
-          return true;
+        if (m_pendingSearches.size() >= kMaxPendingSearches) {
+          return sendError(message, connection,
+                           QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                           QStringLiteral("too many locked lookups are pending"));
         }
+        m_pendingSearches.append(PendingSearch{connection, message, attributes});
+        presentUnlockUi();
+        return true;
       }
       QStringList paths;
       if (m_document) paths = m_document->search(attributes);
@@ -1206,9 +1242,14 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("CreateCollection expects properties and an alias"));
       }
       if (!m_vault.unlocked() || !m_document) {
-        return sendError(message, connection,
-                         QStringLiteral("org.freedesktop.Secret.Error.IsLocked"),
-                         QStringLiteral("the vault is locked"));
+        if (m_pendingRequests.size() >= kMaxPendingRequests) {
+          return sendError(message, connection,
+                           QStringLiteral("org.freedesktop.Secret.Error.Failed"),
+                           QStringLiteral("too many first-use requests are pending"));
+        }
+        m_pendingRequests.append(PendingRequest{connection, message});
+        presentUnlockUi();
+        return true;
       }
       const auto properties = dbusMap<QVariantMap>(arguments.at(0));
       const QString alias = arguments.at(1).toString();
@@ -1596,6 +1637,10 @@ void SecretService::onNameOwnerChanged(const QString& name,
     if (name == oldOwner) {
       for (auto it = m_pendingSearches.begin(); it != m_pendingSearches.end();) {
         if (it->message.service() == oldOwner) it = m_pendingSearches.erase(it);
+        else ++it;
+      }
+      for (auto it = m_pendingRequests.begin(); it != m_pendingRequests.end();) {
+        if (it->message.service() == oldOwner) it = m_pendingRequests.erase(it);
         else ++it;
       }
       for (auto it = m_prompts.begin(); it != m_prompts.end();) {
