@@ -312,9 +312,11 @@ bool isUnlockUiCaller(const QDBusMessage& message,
 
 }  // namespace
 
-SecretService::SecretService(QString vaultPath, QObject* parent)
-    : QDBusVirtualObject(parent), m_vault(std::move(vaultPath)) {
-  m_externalServiceAtStartup = omasecrets::externalSecretServicePresent();
+SecretService::SecretService(QString vaultPath, bool externalServiceAtStartup,
+                             QObject* parent)
+    : QDBusVirtualObject(parent),
+      m_vault(std::move(vaultPath)),
+      m_externalServiceAtStartup(externalServiceAtStartup) {
   m_unlockClock.start();
 }
 
@@ -947,6 +949,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("vault operation failed"));
       }
       if (result) {
+        claimServiceNameIfAvailable();
         completeUnlockPrompts(connection);
       }
       static_cast<void>(connection.send(message.createReply(QVariant(result))));
@@ -1540,12 +1543,7 @@ void SecretService::onNameOwnerChanged(const QString& name,
                                       const QString& newOwner) {
   if (name == QStringLiteral("org.freedesktop.secrets") &&
       !oldOwner.isEmpty() && newOwner.isEmpty() && m_vault.exists()) {
-    auto* busInterface = QDBusConnection::sessionBus().interface();
-    if (busInterface) {
-      static_cast<void>(busInterface->registerService(
-          name, QDBusConnectionInterface::DontQueueService,
-          QDBusConnectionInterface::DontAllowReplacement));
-    }
+    claimServiceNameIfAvailable();
   }
   if (!oldOwner.isEmpty() && newOwner.isEmpty()) {
     m_sessions.closeOwner(oldOwner);
@@ -1556,6 +1554,17 @@ void SecretService::onNameOwnerChanged(const QString& name,
       }
     }
   }
+}
+
+void SecretService::claimServiceNameIfAvailable() {
+  if (!m_vault.exists()) return;
+  auto* busInterface = QDBusConnection::sessionBus().interface();
+  if (!busInterface) return;
+  const QString name = QStringLiteral("org.freedesktop.secrets");
+  if (busInterface->isServiceRegistered(name)) return;
+  static_cast<void>(busInterface->registerService(
+      name, QDBusConnectionInterface::DontQueueService,
+      QDBusConnectionInterface::DontAllowReplacement));
 }
 
 void SecretService::onPrepareForSleep(bool goingToSleep) {
