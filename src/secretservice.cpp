@@ -1629,7 +1629,7 @@ void SecretService::onNameOwnerChanged(const QString& name,
                                       const QString& oldOwner,
                                       const QString& newOwner) {
   if (name == QStringLiteral("org.freedesktop.secrets") &&
-      !oldOwner.isEmpty() && newOwner.isEmpty() && m_vault.exists()) {
+      !oldOwner.isEmpty() && newOwner.isEmpty()) {
     claimServiceNameIfAvailable();
   }
   if (!oldOwner.isEmpty() && newOwner.isEmpty()) {
@@ -1652,7 +1652,11 @@ void SecretService::onNameOwnerChanged(const QString& name,
 }
 
 void SecretService::claimServiceNameIfAvailable() {
-  if (!m_vault.exists()) return;
+  try {
+    if (!m_vault.exists()) return;
+  } catch (...) {
+    return;
+  }
   auto* busInterface = QDBusConnection::sessionBus().interface();
   if (!busInterface) return;
   const QString name = QStringLiteral("org.freedesktop.secrets");
