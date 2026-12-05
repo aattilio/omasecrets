@@ -10,10 +10,10 @@ namespace omasecrets {
 // GNOME Keyring, KeepassXC or anything else speaking the public protocol.
 [[nodiscard]] bool externalSecretServicePresent();
 
-// Reads every readable collection of the running Secret Service provider
-// through the public org.freedesktop.Secret protocol and imports its items
-// into the document. Items the provider refuses to expose stay locked and
-// are skipped. Returns the number of imported items.
+// Reads every collection of the running Secret Service provider through the
+// public org.freedesktop.Secret protocol and imports its items into the
+// document. If any collection or item cannot be read, throws so the caller
+// can abort without writing a partial migration. Returns the number imported.
 [[nodiscard]] int importSecretServiceItems(VaultDocument& document);
 
 }  // namespace omasecrets

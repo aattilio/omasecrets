@@ -15,6 +15,8 @@
 #include <QVariant>
 #include <QVariantMap>
 
+#include <sodium.h>
+
 #include <stdexcept>
 #include <string>
 
@@ -142,7 +144,7 @@ int importSecretServiceItems(VaultDocument& document) {
     collections = objectPathList(
         readProperty(QString::fromLatin1(kRootPath), kServiceInterface, "Collections"));
   } catch (const std::exception&) {
-    return 0;
+    throw std::runtime_error("the running secret service collections could not be read");
   }
 
   int imported = 0;
@@ -157,7 +159,7 @@ int importSecretServiceItems(VaultDocument& document) {
       itemPaths = objectPathList(
           readProperty(collectionPath, kCollectionInterface, "Items"));
     } catch (const std::exception&) {
-      continue;
+      throw std::runtime_error("a running secret service collection could not be read");
     }
 
     // Locked items make a bulk GetSecrets fail on some providers, so fall
@@ -198,17 +200,23 @@ int importSecretServiceItems(VaultDocument& document) {
       }
     }
 
+    if (secretsByPath.size() != itemPaths.size()) {
+      throw std::runtime_error("not every running secret service item could be unlocked");
+    }
+
     for (const QString& itemPath : itemPaths) {
-      if (!secretsByPath.contains(itemPath)) continue;
       QString contentType;
       QByteArray value;
       try {
         value = secretValue(secretsByPath.value(itemPath), contentType);
       } catch (const std::exception&) {
-        continue;
+        throw std::runtime_error("a running secret service item could not be read");
       }
       SecureBytes secret(static_cast<qsizetype>(value.size()));
       std::copy(value.cbegin(), value.cend(), secret.data());
+      if (!value.isEmpty()) {
+        sodium_memzero(value.data(), static_cast<size_t>(value.size()));
+      }
       const QString itemLabel =
           readStringProperty(itemPath, kItemInterface, "Label");
       document.importItem(docCollection, itemLabel, readAttributes(itemPath),

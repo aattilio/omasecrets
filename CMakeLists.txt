@@ -92,6 +92,8 @@ install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omasecrets)
 install(FILES DESIGN.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(FILES share/org.freedesktop.secrets.service
   DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
+install(FILES share/org.omarchy.SecretsDaemon.service
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
 install(FILES share/org.freedesktop.impl.portal.desktop.omasecrets.service
   DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
 install(FILES share/org.omarchy.SecretsUnlock.service

@@ -59,6 +59,7 @@ class SecretService final : public QDBusVirtualObject {
   QMap<QString, PendingPrompt> m_prompts;
   int m_failedUnlockAttempts = 0;
   qint64 m_nextUnlockAttemptMs = 0;
+  bool m_externalServiceAtStartup = false;
   QElapsedTimer m_unlockClock;
 };
 
