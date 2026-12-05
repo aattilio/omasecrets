@@ -24,6 +24,7 @@ ApplicationWindow {
 
     property bool initialized: false
     property bool legacyVault: false
+    property bool legacyKeyrings: false
     property string message: ""
 
     function submitPassword() {
@@ -48,6 +49,7 @@ ApplicationWindow {
         } else {
             initialized = state.initialized
             legacyVault = state.legacyVault
+            legacyKeyrings = state.legacyKeyrings
             passwordField.forceActiveFocus()
         }
     }
@@ -65,7 +67,9 @@ ApplicationWindow {
             spacing: 14
 
             Label {
-                text: legacyVault ? qsTr("Existing vault found") : (initialized ? qsTr("Unlock your vault") : qsTr("Create your vault"))
+                text: legacyVault ? qsTr("Existing vault found")
+                      : (legacyKeyrings ? qsTr("Existing keyrings found")
+                      : (initialized ? qsTr("Unlock your vault") : qsTr("Create your vault")))
                 color: theme.foreground
                 font.pixelSize: 22
                 font.weight: Font.DemiBold
@@ -75,9 +79,11 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 text: legacyVault
                       ? qsTr("Omasecrets found your Rosec vaults. Enter the same password you already use: no new vault or password is created. Omasecrets verifies every vault first, saves a private encrypted backup, then keeps using the existing main vault file and password. Other vault files stay untouched.")
-                      : (initialized
-                         ? qsTr("Enter your vault password to make saved secrets available.")
-                         : qsTr("Choose a password. Omasecrets cannot recover it if you forget it."))
+                      : (legacyKeyrings
+                         ? qsTr("Omasecrets found your GNOME Keyring files. Enter the password that unlocks them: every keyring is verified first, then its items are copied into your new vault. The original keyring files stay untouched.")
+                         : (initialized
+                            ? qsTr("Enter your vault password to make saved secrets available.")
+                            : qsTr("Choose a password. Omasecrets cannot recover it if you forget it.")))
                 color: theme.foreground
                 opacity: 0.78
                 wrapMode: Text.WordWrap
@@ -89,13 +95,13 @@ ApplicationWindow {
                 placeholderText: qsTr("Vault password")
                 echoMode: TextInput.Password
                 maximumLength: 1024
-                onAccepted: initialized || legacyVault ? window.submitPassword() : confirmationField.forceActiveFocus()
+                onAccepted: initialized || legacyVault || legacyKeyrings ? window.submitPassword() : confirmationField.forceActiveFocus()
             }
 
             TextField {
                 id: confirmationField
                 Layout.fillWidth: true
-                visible: !initialized && !legacyVault
+                visible: !initialized && !legacyVault && !legacyKeyrings
                 placeholderText: qsTr("Confirm password")
                 echoMode: TextInput.Password
                 maximumLength: 1024
@@ -124,7 +130,8 @@ ApplicationWindow {
                 }
                 Button {
                     id: unlockButton
-                    text: legacyVault ? qsTr("Use existing vaults") : (initialized ? qsTr("Unlock") : qsTr("Create vault"))
+                    text: legacyVault ? qsTr("Use existing vaults")
+                      : (legacyKeyrings ? qsTr("Import keyrings") : (initialized ? qsTr("Unlock") : qsTr("Create vault")))
                     highlighted: true
                     onClicked: window.submitPassword()
                     contentItem: Label {

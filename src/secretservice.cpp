@@ -1,6 +1,7 @@
 #include "secretservice.h"
 
 #include "securebytes.h"
+#include "gnomekeyringmigration.h"
 #include "legacyvaults.h"
 #include "rosecmigration.h"
 #include "secretvalue.h"
@@ -45,12 +46,17 @@ QString serviceIntrospection() {
       "<arg name='initialized' type='b' direction='out'/>"
       "<arg name='unlocked' type='b' direction='out'/>"
       "<arg name='legacyVault' type='b' direction='out'/>"
+      "<arg name='legacyKeyrings' type='b' direction='out'/>"
       "</method>"
       "<method name='Initialize'>"
       "<arg name='password' type='ay' direction='in'/>"
       "<arg name='created' type='b' direction='out'/>"
       "</method>"
       "<method name='ImportRosec'>"
+      "<arg name='password' type='ay' direction='in'/>"
+      "<arg name='imported' type='b' direction='out'/>"
+      "</method>"
+      "<method name='ImportGnomeKeyring'>"
       "<arg name='password' type='ay' direction='in'/>"
       "<arg name='imported' type='b' direction='out'/>"
       "</method>"
@@ -316,7 +322,7 @@ bool SecretService::initializeVault(QByteArray password) {
   SecureBytes securePassword(password.size());
   std::copy(password.cbegin(), password.cend(), securePassword.data());
   sodium_memzero(password.data(), static_cast<size_t>(password.size()));
-  if (hasExistingRosecVaults()) return false;
+  if (hasExistingRosecVaults() || hasExistingGnomeKeyrings()) return false;
   if (m_vault.exists()) return false;
   auto document = VaultDocument::empty();
   auto encoded = document.serialize();
@@ -376,6 +382,49 @@ bool SecretService::importRosecVault(QByteArray password) {
   std::copy(securePassword.view().cbegin(), securePassword.view().cend(), vaultPassword.data());
   auto encoded = document.serialize();
   m_vault.adoptExisting(std::move(vaultPassword), std::move(encoded));
+  m_document.emplace(std::move(document));
+  m_failedUnlockAttempts = 0;
+  m_nextUnlockAttemptMs = 0;
+  emitLockStateChanged(false);
+  return true;
+}
+
+bool SecretService::importGnomeKeyringVault(QByteArray password) {
+  if (password.isEmpty() || password.size() > 1024) {
+    if (!password.isEmpty()) sodium_memzero(password.data(), static_cast<size_t>(password.size()));
+    return false;
+  }
+  // A vault already in place is never replaced by an import; the GNOME
+  // Keyring files themselves are only ever read.
+  if (m_vault.exists()) {
+    sodium_memzero(password.data(), static_cast<size_t>(password.size()));
+    return false;
+  }
+  const qint64 now = m_unlockClock.elapsed();
+  if (now < m_nextUnlockAttemptMs) {
+    sodium_memzero(password.data(), static_cast<size_t>(password.size()));
+    return false;
+  }
+  SecureBytes securePassword(password.size());
+  std::copy(password.cbegin(), password.cend(), securePassword.data());
+  sodium_memzero(password.data(), static_cast<size_t>(password.size()));
+  const auto keyrings = existingGnomeKeyrings();
+  VaultDocument document = [&] {
+    try {
+      return omasecrets::importGnomeKeyrings(keyrings, securePassword.view());
+    } catch (...) {
+      m_failedUnlockAttempts = std::min(m_failedUnlockAttempts + 1, 7);
+      const qint64 failedAt = m_unlockClock.elapsed();
+      const qint64 delayMs = std::min<qint64>(
+          60'000, 1'000LL << std::min(m_failedUnlockAttempts - 1, 6));
+      m_nextUnlockAttemptMs = failedAt + delayMs;
+      throw;
+    }
+  }();
+  SecureBytes vaultPassword(securePassword.size());
+  std::copy(securePassword.view().cbegin(), securePassword.view().cend(), vaultPassword.data());
+  auto encoded = document.serialize();
+  m_vault.create(std::move(vaultPassword), std::move(encoded));
   m_document.emplace(std::move(document));
   m_failedUnlockAttempts = 0;
   m_nextUnlockAttemptMs = 0;
@@ -798,7 +847,9 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       try {
         const QList<QVariant> state{QVariant(m_vault.nativeFormatExists()), QVariant(m_vault.unlocked()),
                                     QVariant(hasExistingRosecVaults() &&
-                                             !m_vault.nativeFormatExists())};
+                                             !m_vault.nativeFormatExists()),
+                                    QVariant(hasExistingGnomeKeyrings() &&
+                                             !m_vault.exists())};
         static_cast<void>(connection.send(message.createReply(state)));
       } catch (...) {
         return sendError(message, connection,
@@ -809,6 +860,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     }
     if (message.member() == QStringLiteral("Initialize") ||
         message.member() == QStringLiteral("ImportRosec") ||
+        message.member() == QStringLiteral("ImportGnomeKeyring") ||
         message.member() == QStringLiteral("Unlock")) {
       if (arguments.size() != 1 || !arguments.at(0).canConvert<QByteArray>()) {
         return sendError(message, connection,
@@ -817,12 +869,15 @@ bool SecretService::handleMessage(const QDBusMessage& message,
       }
       QByteArray password = arguments.at(0).toByteArray();
       bool result = false;
+      const QString member = message.member();
       try {
-        result = message.member() == QStringLiteral("Initialize")
+        result = member == QStringLiteral("Initialize")
                      ? initializeVault(std::move(password))
-                     : message.member() == QStringLiteral("ImportRosec")
+                     : member == QStringLiteral("ImportRosec")
                            ? importRosecVault(std::move(password))
-                           : unlockVault(std::move(password));
+                           : member == QStringLiteral("ImportGnomeKeyring")
+                                 ? importGnomeKeyringVault(std::move(password))
+                                 : unlockVault(std::move(password));
       } catch (...) {
         return sendError(message, connection,
                          QStringLiteral("org.omarchy.Secrets.Error.Failed"),

@@ -69,17 +69,19 @@ void UnlockController::setError(QString error) {
 
 QVariantMap UnlockController::status() {
   const auto reply = call(QStringLiteral("Status"));
-  if (reply.type() == QDBusMessage::ErrorMessage || reply.arguments().size() != 3) {
+  if (reply.type() == QDBusMessage::ErrorMessage || reply.arguments().size() != 4) {
     setError(QStringLiteral("Omasecrets could not be contacted."));
     return {{QStringLiteral("ok"), false}};
   }
   m_initialized = reply.arguments().at(0).toBool();
   const bool unlocked = reply.arguments().at(1).toBool();
   m_hasLegacyVault = reply.arguments().at(2).toBool();
+  m_hasLegacyKeyrings = reply.arguments().at(3).toBool();
   setError({});
   return {{QStringLiteral("ok"), true},
           {QStringLiteral("initialized"), m_initialized},
           {QStringLiteral("legacyVault"), m_hasLegacyVault},
+          {QStringLiteral("legacyKeyrings"), m_hasLegacyKeyrings},
           {QStringLiteral("unlocked"), unlocked}};
 }
 
@@ -95,7 +97,7 @@ bool UnlockController::submit(QString password, QString confirmation) {
     setError(QStringLiteral("Enter a password of up to 1024 bytes."));
     return false;
   }
-  if (!m_initialized && !m_hasLegacyVault &&
+  if (!m_initialized && !m_hasLegacyVault && !m_hasLegacyKeyrings &&
       (passwordBytes.size() != confirmationBytes.size() ||
        sodium_memcmp(passwordBytes.constData(), confirmationBytes.constData(),
                      static_cast<size_t>(passwordBytes.size())) != 0)) {
@@ -108,7 +110,8 @@ bool UnlockController::submit(QString password, QString confirmation) {
 
   const QString method = m_initialized ? QStringLiteral("Unlock")
                            : m_hasLegacyVault ? QStringLiteral("ImportRosec")
-                                              : QStringLiteral("Initialize");
+                           : m_hasLegacyKeyrings ? QStringLiteral("ImportGnomeKeyring")
+                                                 : QStringLiteral("Initialize");
   const auto reply = call(method,
                           {QVariant::fromValue(passwordBytes)});
   wipe(passwordBytes);
@@ -116,6 +119,7 @@ bool UnlockController::submit(QString password, QString confirmation) {
       !reply.arguments().at(0).toBool()) {
     setError(m_initialized ? QStringLiteral("That password did not unlock the vault.")
               : m_hasLegacyVault ? QStringLiteral("The Rosec vaults could not be imported. Check the vault password and try again.")
+              : m_hasLegacyKeyrings ? QStringLiteral("The GNOME Keyring files could not be imported. Check the keyring password and try again.")
                                  : QStringLiteral("The vault could not be created."));
     return false;
   }

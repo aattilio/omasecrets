@@ -33,6 +33,7 @@ class UnlockController final : public QObject {
   QWindow* m_window = nullptr;
   bool m_initialized = false;
   bool m_hasLegacyVault = false;
+  bool m_hasLegacyKeyrings = false;
 };
 
 }  // namespace omasecrets

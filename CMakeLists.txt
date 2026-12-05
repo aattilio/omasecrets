@@ -26,6 +26,8 @@ add_library(omasecrets-core STATIC
   src/vaultfile.h
   src/vaultcipher.cpp
   src/vaultcipher.h
+  src/gnomekeyringmigration.cpp
+  src/gnomekeyringmigration.h
   src/legacyvaults.cpp
   src/legacyvaults.h
   src/rosecmigration.cpp
