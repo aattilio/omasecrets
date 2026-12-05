@@ -5,6 +5,7 @@
 #include <QCborMap>
 #include <QCborParserError>
 #include <QCborValue>
+#include <QHash>
 #include <QUuid>
 
 #include <sodium.h>
@@ -343,6 +344,34 @@ QString VaultDocument::createCollection(QString label) {
   const auto now = nowSeconds();
   m_collections.insert(id, {id, std::move(label), now, now});
   return collectionPath(id);
+}
+
+void VaultDocument::mergeFrom(VaultDocument source) {
+  QHash<QString, QString> collectionPaths;
+  for (const QString& sourcePath : source.collections()) {
+    const auto* sourceCollection = source.collection(sourcePath);
+    if (!sourceCollection) throw std::invalid_argument("source collection disappeared");
+    collectionPaths.insert(sourcePath, createCollection(sourceCollection->label));
+  }
+  for (auto alias = source.m_aliases.cbegin(); alias != source.m_aliases.cend(); ++alias) {
+    const QString sourcePath = collectionPath(alias.value());
+    const QString targetPath = collectionPaths.value(sourcePath);
+    if (targetPath.isEmpty()) continue;
+    // Keep an existing primary/default alias. Other aliases are copied when
+    // their names do not collide, so imported provider collections stay usable.
+    if (m_aliases.contains(alias.key())) continue;
+    setAlias(alias.key(), targetPath);
+  }
+  for (const QString& sourcePath : source.itemPaths()) {
+    auto* sourceItem = source.item(sourcePath);
+    if (!sourceItem) throw std::invalid_argument("source item disappeared");
+    const QString targetCollection = collectionPaths.value(
+        collectionPath(sourceItem->collectionId));
+    if (targetCollection.isEmpty()) throw std::invalid_argument("source item has no collection");
+    importItem(targetCollection, std::move(sourceItem->label),
+               std::move(sourceItem->attributes), std::move(sourceItem->contentType),
+               std::move(sourceItem->secret), sourceItem->created, sourceItem->modified);
+  }
 }
 
 void VaultDocument::setCollectionLabel(const QString& objectPath, QString label) {

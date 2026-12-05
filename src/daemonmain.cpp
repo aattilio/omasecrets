@@ -1,4 +1,5 @@
 #include "secretservice.h"
+#include "legacyserviceimport.h"
 #include "secretvalue.h"
 #include "vaultlocation.h"
 
@@ -26,7 +27,15 @@ int main(int argc, char* argv[]) {
     qCritical().noquote() << "omasecretsd: cannot connect to the session bus";
     return 1;
   }
-  if (!bus.registerService(QStringLiteral("org.freedesktop.secrets"))) {
+  if (!bus.registerService(QStringLiteral("org.omarchy.SecretsDaemon"))) {
+    qCritical().noquote() << "omasecretsd: cannot own its activation name:"
+                          << bus.lastError().message();
+    return 1;
+  }
+  const bool externalServiceAtStartup =
+      omasecrets::externalSecretServicePresent();
+  if (!externalServiceAtStartup &&
+      !bus.registerService(QStringLiteral("org.freedesktop.secrets"))) {
     qCritical().noquote() << "omasecretsd: cannot own org.freedesktop.secrets:"
                           << bus.lastError().message();
     return 1;
@@ -44,7 +53,8 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   const QString vaultPath = omasecrets::preferredVaultPath();
-  omasecrets::SecretService service(std::move(vaultPath));
+  omasecrets::SecretService service(std::move(vaultPath),
+                                    externalServiceAtStartup);
   if (!bus.registerVirtualObject(QStringLiteral("/org/freedesktop/secrets"),
                                  &service, QDBusConnection::SubPath)) {
     qCritical().noquote() << "omasecretsd: cannot register Secret Service object:"
@@ -57,11 +67,18 @@ int main(int argc, char* argv[]) {
                           << bus.lastError().message();
     return 1;
   }
-  bus.connect(QStringLiteral("org.freedesktop.DBus"),
-              QStringLiteral("/org/freedesktop/DBus"),
-              QStringLiteral("org.freedesktop.DBus"),
-              QStringLiteral("NameOwnerChanged"), &service,
-              SLOT(onNameOwnerChanged(QString,QString,QString)));
+  if (!bus.connect(QStringLiteral("org.freedesktop.DBus"),
+                   QStringLiteral("/org/freedesktop/DBus"),
+                   QStringLiteral("org.freedesktop.DBus"),
+                   QStringLiteral("NameOwnerChanged"), &service,
+                   SLOT(onNameOwnerChanged(QString,QString,QString)))) {
+    qCritical().noquote() << "omasecretsd: cannot subscribe to D-Bus name changes:"
+                          << bus.lastError().message();
+    return 1;
+  }
+  // Close the race where the external provider releases the standard name
+  // after startup detection but before the NameOwnerChanged subscription.
+  service.claimServiceNameIfAvailable();
   auto systemBus = QDBusConnection::systemBus();
   if (!systemBus.isConnected() ||
       !systemBus.connect(QStringLiteral("org.freedesktop.login1"),

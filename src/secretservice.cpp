@@ -312,8 +312,11 @@ bool isUnlockUiCaller(const QDBusMessage& message,
 
 }  // namespace
 
-SecretService::SecretService(QString vaultPath, QObject* parent)
-    : QDBusVirtualObject(parent), m_vault(std::move(vaultPath)) {
+SecretService::SecretService(QString vaultPath, bool externalServiceAtStartup,
+                             QObject* parent)
+    : QDBusVirtualObject(parent),
+      m_vault(std::move(vaultPath)),
+      m_externalServiceAtStartup(externalServiceAtStartup) {
   m_unlockClock.start();
 }
 
@@ -327,7 +330,7 @@ bool SecretService::initializeVault(QByteArray password) {
   SecureBytes securePassword(password.size());
   std::copy(password.cbegin(), password.cend(), securePassword.data());
   sodium_memzero(password.data(), static_cast<size_t>(password.size()));
-  if (hasExistingLegacyVaults()) return false;
+  if (hasExistingLegacyVaults() || m_externalServiceAtStartup) return false;
   if (m_vault.exists()) return false;
   auto document = VaultDocument::empty();
   auto encoded = document.serialize();
@@ -377,6 +380,11 @@ bool SecretService::importRosecVault(QByteArray password) {
       throw;
     }
   }();
+  const auto keyrings = existingGnomeKeyrings();
+  if (!keyrings.isEmpty()) {
+    document.mergeFrom(omasecrets::importGnomeKeyrings(keyrings, securePassword.view()));
+  }
+  static_cast<void>(omasecrets::importSecretServiceItems(document));
   const auto backupPath = m_vault.path() + QStringLiteral(".legacy-original-") +
                           QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".vault");
   if (!VaultFile::backup(m_vault.path(), backupPath)) {
@@ -426,6 +434,7 @@ bool SecretService::importGnomeKeyringVault(QByteArray password) {
       throw;
     }
   }();
+  static_cast<void>(omasecrets::importSecretServiceItems(document));
   SecureBytes vaultPassword(securePassword.size());
   std::copy(securePassword.view().cbegin(), securePassword.view().cend(), vaultPassword.data());
   auto encoded = document.serialize();
@@ -445,14 +454,7 @@ bool SecretService::importLegacyVault(QByteArray password) {
     return importRosecVault(std::move(password));
   }
   if (!existingGnomeKeyrings().isEmpty()) {
-    if (!importGnomeKeyringVault(std::move(password))) return false;
-    // Items of a running provider join the same vault so the import is
-    // complete regardless of which backend stored them.
-    if (m_document) {
-      static_cast<void>(omasecrets::importSecretServiceItems(*m_document));
-      persistDocument();
-    }
-    return true;
+    return importGnomeKeyringVault(std::move(password));
   }
   return importRunningServiceVault(std::move(password));
 }
@@ -905,7 +907,8 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     if (message.member() == QStringLiteral("Status") && arguments.isEmpty()) {
       try {
         const QList<QVariant> state{QVariant(m_vault.nativeFormatExists()), QVariant(m_vault.unlocked()),
-                                    QVariant(hasExistingLegacyVaults() &&
+                                    QVariant((hasExistingLegacyVaults() ||
+                                              m_externalServiceAtStartup) &&
                                              !m_vault.nativeFormatExists()),
                                     QVariant(hasExistingGnomeKeyrings() &&
                                              !m_vault.exists())};
@@ -946,6 +949,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("vault operation failed"));
       }
       if (result) {
+        claimServiceNameIfAvailable();
         completeUnlockPrompts(connection);
       }
       static_cast<void>(connection.send(message.createReply(QVariant(result))));
@@ -1537,6 +1541,10 @@ bool SecretService::handleMessage(const QDBusMessage& message,
 void SecretService::onNameOwnerChanged(const QString& name,
                                       const QString& oldOwner,
                                       const QString& newOwner) {
+  if (name == QStringLiteral("org.freedesktop.secrets") &&
+      !oldOwner.isEmpty() && newOwner.isEmpty() && m_vault.exists()) {
+    claimServiceNameIfAvailable();
+  }
   if (!oldOwner.isEmpty() && newOwner.isEmpty()) {
     m_sessions.closeOwner(oldOwner);
     if (name == oldOwner) {
@@ -1546,6 +1554,17 @@ void SecretService::onNameOwnerChanged(const QString& name,
       }
     }
   }
+}
+
+void SecretService::claimServiceNameIfAvailable() {
+  if (!m_vault.exists()) return;
+  auto* busInterface = QDBusConnection::sessionBus().interface();
+  if (!busInterface) return;
+  const QString name = QStringLiteral("org.freedesktop.secrets");
+  if (busInterface->isServiceRegistered(name)) return;
+  static_cast<void>(busInterface->registerService(
+      name, QDBusConnectionInterface::DontQueueService,
+      QDBusConnectionInterface::DontAllowReplacement));
 }
 
 void SecretService::onPrepareForSleep(bool goingToSleep) {
