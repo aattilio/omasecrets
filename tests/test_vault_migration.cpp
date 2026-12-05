@@ -245,7 +245,7 @@ class SecretServiceHarness final {
   explicit SecretServiceHarness(const QString& vaultPath)
       : m_serviceName(QStringLiteral("org.omarchy.secretstest.p%1.instance%2")
                           .arg(::getpid()).arg(++s_instance)),
-        m_service(vaultPath), m_server(QDBusConnection::sessionBus()),
+        m_service(vaultPath, false), m_server(QDBusConnection::sessionBus()),
         m_clientName(QStringLiteral("omasecrets-test-client-%1-%2")
                          .arg(::getpid()).arg(s_instance)),
         m_client(QDBusConnection::connectToBus(QDBusConnection::SessionBus,
