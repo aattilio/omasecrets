@@ -46,6 +46,10 @@ class SecretService final : public QDBusVirtualObject {
     QMap<QString, QString> attributes;
   };
 
+  struct PendingRequest final {
+    QDBusConnection connection;
+    QDBusMessage message;
+  };
   [[nodiscard]] bool initializeVault(QByteArray password);
   [[nodiscard]] bool importRosecVault(QByteArray password);
   [[nodiscard]] bool importGnomeKeyringVault(QByteArray password);
@@ -57,6 +61,8 @@ class SecretService final : public QDBusVirtualObject {
   void completeUnlockPrompts(const QDBusConnection& connection);
   void completePendingSearches();
   void failPendingSearches();
+  void completePendingRequests();
+  void failPendingRequests();
   void completePrompt(const QDBusConnection& connection, const QString& path,
                       bool dismissed, const QList<QDBusObjectPath>& unlocked);
   void presentUnlockUi();
@@ -69,6 +75,7 @@ class SecretService final : public QDBusVirtualObject {
   std::optional<VaultDocument> m_document;
   QMap<QString, PendingPrompt> m_prompts;
   QList<PendingSearch> m_pendingSearches;
+  QList<PendingRequest> m_pendingRequests;
   int m_failedUnlockAttempts = 0;
   qint64 m_nextUnlockAttemptMs = 0;
   bool m_externalServiceAtStartup = false;

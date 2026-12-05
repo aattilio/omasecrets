@@ -26,6 +26,7 @@ constexpr qsizetype kMaxAttributeBytes = 4096;
 constexpr qsizetype kMaxLabelBytes = 4096;
 constexpr qsizetype kMaxContentTypeBytes = 255;
 constexpr qsizetype kMaxSecretBytes = 32 * 1024 * 1024;
+constexpr qsizetype kPortalSecretSize = 64;
 
 quint64 nowSeconds() {
   return static_cast<quint64>(QDateTime::currentSecsSinceEpoch());
@@ -436,6 +437,31 @@ SecureBytes VaultDocument::portalSecret(const QString& appId, bool* created) {
     }
   }
 
+  const QMap<QString, QString> legacyAttributes{
+      {QStringLiteral("app_id"), appId},
+      {QStringLiteral("xdg:schema"), QStringLiteral("org.freedesktop.portal.Secret")}};
+  SecureBytes migratedSecret;
+  for (const auto& path : search(legacyAttributes)) {
+    const auto* existing = item(path);
+    if (!existing || existing->attributes.value(QStringLiteral("app_id")) != appId ||
+        existing->attributes.value(QStringLiteral("xdg:schema")) !=
+            QStringLiteral("org.freedesktop.portal.Secret")) {
+      continue;
+    }
+    if (existing->secret.size() != kPortalSecretSize) {
+      throw std::invalid_argument("imported portal application secret has an invalid length");
+    }
+    if (migratedSecret.isEmpty()) {
+      migratedSecret = SecureBytes(existing->secret.size());
+      const auto bytes = existing->secret.view();
+      std::copy(bytes.begin(), bytes.end(), migratedSecret.data());
+    } else if (sodium_memcmp(migratedSecret.data(), existing->secret.data(),
+                             static_cast<size_t>(kPortalSecretSize)) != 0) {
+      throw std::invalid_argument("multiple imported portal application secrets conflict");
+    }
+  }
+  if (!migratedSecret.isEmpty()) return migratedSecret;
+
   QString collectionObjectPath = collectionForAlias(QStringLiteral("portal"));
   if (collectionObjectPath.isEmpty()) {
     collectionObjectPath = createCollection(QStringLiteral("Sandbox application secrets"));
@@ -447,18 +473,16 @@ SecureBytes VaultDocument::portalSecret(const QString& appId, bool* created) {
   for (const auto& path : search(attributes, collectionObjectPath)) {
     const auto* existing = item(path);
     if (!existing || existing->attributes != attributes) continue;
-    if (existing->secret.size() != 32) {
+    if (existing->secret.size() != kPortalSecretSize) {
       throw std::invalid_argument("stored portal application secret has an invalid length");
     }
     SecureBytes secret(existing->secret.size());
-    if (!secret.isEmpty()) {
-      const auto bytes = existing->secret.view();
-      std::copy(bytes.begin(), bytes.end(), secret.data());
-    }
+    const auto bytes = existing->secret.view();
+    std::copy(bytes.begin(), bytes.end(), secret.data());
     return secret;
   }
 
-  SecureBytes secret(32);
+  SecureBytes secret(kPortalSecretSize);
   randombytes_buf(secret.data(), static_cast<size_t>(secret.size()));
   SecureBytes stored(secret.size());
   std::copy(secret.view().begin(), secret.view().end(), stored.data());
