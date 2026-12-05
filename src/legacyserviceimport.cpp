@@ -132,13 +132,17 @@ int importSecretServiceItems(VaultDocument& document) {
   auto openSession = QDBusMessage::createMethodCall(
       QString::fromLatin1(kServiceName), QString::fromLatin1(kRootPath),
       QString::fromLatin1(kServiceInterface), QStringLiteral("OpenSession"));
-  openSession << QVariant::fromValue(QDBusVariant(QVariant(QStringLiteral(""))));
+  openSession << QStringLiteral("plain")
+              << QVariant::fromValue(QDBusVariant(QVariant(QStringLiteral(""))));
   const auto opened = QDBusConnection::sessionBus().call(openSession);
   if (opened.type() != QDBusMessage::ReplyMessage || opened.arguments().size() < 2) {
-    return 0;
+    throw std::runtime_error("the running secret service could not open a migration session");
   }
   const QString sessionPath =
       opened.arguments().at(1).value<QDBusObjectPath>().path();
+  if (sessionPath.isEmpty() || sessionPath == QStringLiteral("/")) {
+    throw std::runtime_error("the running secret service returned an invalid migration session");
+  }
   const auto closeSession = qScopeGuard([sessionPath] {
     auto close = QDBusMessage::createMethodCall(
         QString::fromLatin1(kServiceName), QString::fromLatin1(kRootPath),
