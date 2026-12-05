@@ -308,7 +308,7 @@ class SecretServiceHarness final {
 
 QStringList backupNames(const QString& directory, const QString& vaultFileName) {
   return QDir(directory).entryList(
-      {vaultFileName + QStringLiteral(".rosec-original-*.vault")}, QDir::Files);
+      {vaultFileName + QStringLiteral(".legacy-original-*.vault")}, QDir::Files);
 }
 
 // GNOME Keyring wire-format helpers for fixture generation.
@@ -476,6 +476,12 @@ class VaultMigrationTests final : public QObject {
   Q_OBJECT
 
  private slots:
+  void initTestCase() {
+    // The machine running these tests may have a real Secret Service
+    // provider on the session bus; detecting it is out of scope here.
+    qputenv("OMASECRETS_IGNORE_RUNNING_SERVICE", "1");
+  }
+
   void existingXdgRosecConfigBlocksEmptyInitialization() {
     QTemporaryDir temporary;
     QVERIFY(temporary.isValid());
@@ -488,9 +494,9 @@ class VaultMigrationTests final : public QObject {
                              {QStringLiteral("default_keyring"), QStringLiteral("work"),
                               QStringLiteral("personal")}));
 
-    QCOMPARE(configuredRosecVaults().size(), 3);
-    QVERIFY(hasExistingRosecVaults());
-    QCOMPARE(primaryRosecVaultPath(), first);
+    QCOMPARE(configuredLegacyVaults().size(), 3);
+    QVERIFY(hasExistingLegacyVaults());
+    QCOMPARE(primaryLegacyVaultPath(), first);
     QCOMPARE(preferredVaultPath(), first);
 
     SecretServiceHarness service(first);
@@ -540,7 +546,7 @@ class VaultMigrationTests final : public QObject {
     SecretServiceHarness service(first);
     QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
     const auto imported = service.call(QLatin1String(kSecretInterface),
-                                       QStringLiteral("ImportRosec"), {kPassword});
+                                       QStringLiteral("ImportLegacy"), {kPassword});
     QVERIFY2(imported.type() != QDBusMessage::ErrorMessage, qPrintable(imported.errorMessage()));
     QCOMPARE(imported.arguments().size(), 1);
     QVERIFY(imported.arguments().first().toBool());
@@ -610,7 +616,7 @@ class VaultMigrationTests final : public QObject {
     SecretServiceHarness service(first);
     QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
     const auto imported = service.call(QLatin1String(kSecretInterface),
-                                       QStringLiteral("ImportRosec"), {kPassword});
+                                       QStringLiteral("ImportLegacy"), {kPassword});
     QVERIFY(imported.type() == QDBusMessage::ErrorMessage);
     QCOMPARE(VaultFile::read(first).value(), primary);
     QCOMPARE(VaultFile::read(second).value(), invalidSecondary);
@@ -659,7 +665,8 @@ class VaultMigrationTests final : public QObject {
     QCOMPARE(status.arguments().size(), 4);
     QVERIFY(!status.arguments().at(0).toBool());
     QVERIFY(!status.arguments().at(1).toBool());
-    QVERIFY(!status.arguments().at(2).toBool());
+    // Keyring files count as legacy storage now that the import is generic.
+    QVERIFY(status.arguments().at(2).toBool());
     QVERIFY(status.arguments().at(3).toBool());
 
     // An empty replacement must not be creatable while keyring files exist.

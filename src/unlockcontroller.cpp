@@ -109,18 +109,18 @@ bool UnlockController::submit(QString password, QString confirmation) {
   wipe(confirmationBytes);
 
   const QString method = m_initialized ? QStringLiteral("Unlock")
-                           : m_hasLegacyVault ? QStringLiteral("ImportRosec")
-                           : m_hasLegacyKeyrings ? QStringLiteral("ImportGnomeKeyring")
-                                                 : QStringLiteral("Initialize");
+                           : (m_hasLegacyVault || m_hasLegacyKeyrings)
+                                 ? QStringLiteral("ImportLegacy")
+                                 : QStringLiteral("Initialize");
   const auto reply = call(method,
                           {QVariant::fromValue(passwordBytes)});
   wipe(passwordBytes);
   if (reply.type() == QDBusMessage::ErrorMessage || reply.arguments().size() != 1 ||
       !reply.arguments().at(0).toBool()) {
     setError(m_initialized ? QStringLiteral("That password did not unlock the vault.")
-              : m_hasLegacyVault ? QStringLiteral("The Rosec vaults could not be imported. Check the vault password and try again.")
-              : m_hasLegacyKeyrings ? QStringLiteral("The GNOME Keyring files could not be imported. Check the keyring password and try again.")
-                                 : QStringLiteral("The vault could not be created."));
+              : (m_hasLegacyVault || m_hasLegacyKeyrings)
+                    ? QStringLiteral("The existing secrets could not be imported. Check the password you already use and try again.")
+                    : QStringLiteral("The vault could not be created."));
     return false;
   }
   setError({});
