@@ -1,4 +1,5 @@
 #include "secretservice.h"
+#include "legacyserviceimport.h"
 #include "secretvalue.h"
 #include "vaultlocation.h"
 
@@ -26,7 +27,13 @@ int main(int argc, char* argv[]) {
     qCritical().noquote() << "omasecretsd: cannot connect to the session bus";
     return 1;
   }
-  if (!bus.registerService(QStringLiteral("org.freedesktop.secrets"))) {
+  if (!bus.registerService(QStringLiteral("org.omarchy.SecretsDaemon"))) {
+    qCritical().noquote() << "omasecretsd: cannot own its activation name:"
+                          << bus.lastError().message();
+    return 1;
+  }
+  if (!omasecrets::externalSecretServicePresent() &&
+      !bus.registerService(QStringLiteral("org.freedesktop.secrets"))) {
     qCritical().noquote() << "omasecretsd: cannot own org.freedesktop.secrets:"
                           << bus.lastError().message();
     return 1;

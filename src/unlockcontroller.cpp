@@ -12,7 +12,7 @@
 namespace omasecrets {
 namespace {
 
-constexpr char kService[] = "org.freedesktop.secrets";
+constexpr char kService[] = "org.omarchy.SecretsDaemon";
 constexpr char kPath[] = "/org/freedesktop/secrets";
 constexpr char kInterface[] = "org.omarchy.Secrets1";
 constexpr char kUnlockService[] = "org.omarchy.SecretsUnlock";
