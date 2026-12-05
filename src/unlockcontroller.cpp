@@ -47,7 +47,7 @@ QString UnlockController::error() const { return m_error; }
 
 void UnlockController::setWindow(QWindow* window) { m_window = window; }
 
-void UnlockController::present() {
+void UnlockController::Present() {
   if (!m_window) return;
   m_window->setVisible(true);
   m_window->raise();
