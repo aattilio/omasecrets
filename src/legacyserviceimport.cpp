@@ -3,6 +3,7 @@
 #include "securebytes.h"
 
 #include <QByteArray>
+#include <QScopeGuard>
 #include <QtDBus/QDBusArgument>
 #include <QtDBus/QDBusConnection>
 #include <QtDBus/QDBusConnectionInterface>
@@ -138,6 +139,13 @@ int importSecretServiceItems(VaultDocument& document) {
   }
   const QString sessionPath =
       opened.arguments().at(1).value<QDBusObjectPath>().path();
+  const auto closeSession = qScopeGuard([sessionPath] {
+    auto close = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kServiceName), QString::fromLatin1(kRootPath),
+        QString::fromLatin1(kServiceInterface), QStringLiteral("CloseSession"));
+    close << QVariant::fromValue(QDBusObjectPath(sessionPath));
+    static_cast<void>(QDBusConnection::sessionBus().call(close));
+  });
 
   QStringList collections;
   try {
