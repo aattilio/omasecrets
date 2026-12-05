@@ -9,6 +9,7 @@ namespace omasecrets {
 
 class UnlockController final : public QObject {
   Q_OBJECT
+  Q_CLASSINFO("D-Bus Interface", "org.omarchy.SecretsUnlock")
   Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
  public:
@@ -21,7 +22,7 @@ class UnlockController final : public QObject {
   Q_INVOKABLE void cancel();
 
  public slots:
-  void present();
+  void Present();
 
  signals:
   void errorChanged();

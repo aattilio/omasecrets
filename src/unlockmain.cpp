@@ -41,6 +41,6 @@ int main(int argc, char* argv[]) {
                           QDBusConnection::ExportAllSlots)) {
     return 1;
   }
-  controller.present();
+  controller.Present();
   return app.exec();
 }

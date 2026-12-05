@@ -100,6 +100,3 @@ install(FILES share/org.omarchy.SecretsUnlock.service
   DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
 install(FILES share/omasecrets.portal
   DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals)
-install(FILES share/omasecrets-unlock.desktop
-  DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES share/omasecrets-unlock-autostart.desktop DESTINATION /etc/xdg/autostart)
