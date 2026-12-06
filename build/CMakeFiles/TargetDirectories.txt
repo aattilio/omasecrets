@@ -3,6 +3,7 @@
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecretsd.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-unlock.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-migration-tests.dir
+/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-theme-tests.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/test.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/edit_cache.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/rebuild_cache.dir
@@ -20,3 +21,5 @@
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-unlock_autogen.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-migration-tests_autogen_timestamp_deps.dir
 /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-migration-tests_autogen.dir
+/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir
+/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles/omasecrets-theme-tests_autogen.dir

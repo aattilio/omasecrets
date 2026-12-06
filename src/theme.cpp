@@ -2,13 +2,19 @@
 #include "theme.h"
 
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <algorithm>
 #include <cmath>
+#include <utility>
+#include <fontconfig/fontconfig.h>
 
 namespace {
 
@@ -210,5 +216,193 @@ void Theme::reload() {
         m_colors = palette.colors;
         m_light = light;
         emit changed();
+    }
+}
+
+// Text sizes are drawn for Omarchy's default text size, 11pt, at which the
+// base text is 13px; the system's size scales them from 0.75x up to 2.0x so
+// every stop of `omarchy display text size` (9–20px) fits without clipping.
+static constexpr qreal designPoints = 11;
+static constexpr int designPixels = 13;
+// Omarchy's shell text size (`omarchy display text size`) anchors 12px == 1.0.
+static constexpr qreal shellDefaultPixels = 12;
+static constexpr qreal minTextScale = 0.75;
+static constexpr qreal maxTextScale = 2.0;
+
+qreal Theme::textScaleFor(qreal points) {
+    return points > 0 ? std::clamp(points / designPoints, minTextScale, maxTextScale) : 1.0;
+}
+
+qreal Theme::shellTextScale(const QString &shellConfig) {
+    QFile file(shellConfig);
+    if (!file.open(QIODevice::ReadOnly))
+        return 0;
+    bool inFont = false;
+    while (!file.atEnd()) {
+        QString line = QString::fromUtf8(file.readLine());
+        if (const qsizetype comment = line.indexOf('#'); comment >= 0)
+            line.truncate(comment);
+        line = line.trimmed();
+        if (line.isEmpty())
+            continue;
+        if (line.startsWith('[')) {
+            inFont = (line == QLatin1String("[font]"));
+            continue;
+        }
+        if (!inFont)
+            continue;
+        const qsizetype eq = line.indexOf('=');
+        if (eq < 0 || line.left(eq).trimmed() != QLatin1String("base-size"))
+            continue;
+        bool ok = false;
+        const qreal pixels = line.mid(eq + 1).trimmed().toDouble(&ok);
+        return ok && pixels > 0 ? std::clamp(pixels / shellDefaultPixels, minTextScale, maxTextScale) : 0;
+    }
+    return 0;
+}
+
+static QString matchFamily(FcConfig *config, const QString &family) {
+    QString resolved = family;
+    if (FcPattern *pattern = FcNameParse(reinterpret_cast<const FcChar8 *>(family.toUtf8().constData()))) {
+        FcConfigSubstitute(config, pattern, FcMatchPattern);
+        FcDefaultSubstitute(pattern);
+        FcResult result;
+        if (FcPattern *match = FcFontMatch(config, pattern, &result)) {
+            FcChar8 *name = nullptr;
+            if (FcPatternGetString(match, FC_FAMILY, 0, &name) == FcResultMatch && name)
+                resolved = QString::fromUtf8(reinterpret_cast<const char *>(name));
+            FcPatternDestroy(match);
+        }
+        FcPatternDestroy(pattern);
+    }
+    return resolved;
+}
+
+QString Theme::resolveFamily(const QString &family) {
+    // Asked of a configuration loaded afresh, rather than of the one Qt read
+    // at startup, so a choice made since (omarchy-font-set) counts, and Qt's
+    // own is left alone.
+    FcConfig *config = FcInitLoadConfigAndFonts();
+    if (!config)
+        return family;
+    const QString resolved = matchFamily(config, family);
+    FcConfigDestroy(config);
+    return resolved;
+}
+
+// Like reload()'s watch: re-arm on the nearest existing ancestor so a config
+// dir made later (Omarchy installed after the app started) is still picked up.
+static void armFontWatch(QFileSystemWatcher &watcher, const QStringList &paths, const QString &rearmPrefix = {}) {
+    const auto watched = watcher.files() + watcher.directories();
+    if (!watched.isEmpty())
+        watcher.removePaths(watched);
+    for (const QString &path : paths) {
+        if (!path.startsWith(rearmPrefix))
+            continue;
+        QString ancestor = path;
+        while (!QFileInfo::exists(ancestor) && ancestor != "/")
+            ancestor = QFileInfo(ancestor).absolutePath();
+        if (QFileInfo::exists(ancestor))
+            watcher.addPath(ancestor);
+        if (QFileInfo::exists(path))
+            watcher.addPath(path);
+    }
+}
+
+void Theme::watchFontConfigs(const QString &rearmPrefix) {
+    // omarchy-font-set rewrites ~/.config/fontconfig/fonts.conf and
+    // omarchy-display-text-size replaces ~/.config/omarchy/shell.toml via
+    // atomic rename (mktemp + mv), so watch each directory too and re-arm the
+    // changed tree without dropping the other tree's watch.
+    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    armFontWatch(m_fontWatcher, {config + "/fontconfig", config + "/fontconfig/fonts.conf",
+                                 config + "/omarchy", config + "/omarchy/shell.toml"},
+                 rearmPrefix);
+}
+
+void Theme::followSystemFont() {
+    m_followingFont = true;
+    m_fontDebounce.setSingleShot(true);
+    m_fontDebounce.setInterval(80);
+    connect(&m_fontDebounce, &QTimer::timeout, this, [this] {
+        readSystemFont(std::exchange(m_reloadFontconfig, false));
+    });
+    // Watch both fontconfig (omarchy-font-set) and ~/.config/omarchy/shell.toml
+    // (omarchy-display-text-size) on one watcher; only fontconfig changes need
+    // a full fontconfig reload, while shell.toml changes only re-read the scale.
+    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    const QString fontconfig = config + "/fontconfig";
+    const QString omarchy = config + "/omarchy";
+    QDir().mkpath(fontconfig);
+    watchFontConfigs();
+    const auto onFontWatchChanged = [this, fontconfig, omarchy](const QString &changed) {
+        const auto fontconfigWatches = [&] {
+            QStringList paths;
+            for (const QString &p : m_fontWatcher.files() + m_fontWatcher.directories())
+                if (p == fontconfig || p.startsWith(fontconfig + '/'))
+                    paths << p;
+            paths.sort();
+            return paths;
+        };
+        const bool isFontconfig = changed == fontconfig || changed.startsWith(fontconfig + '/');
+        const QStringList before = isFontconfig ? QStringList() : fontconfigWatches();
+        watchFontConfigs(isFontconfig ? fontconfig : omarchy);
+        if (isFontconfig || fontconfigWatches() != before)
+            m_reloadFontconfig = true;
+        m_fontDebounce.start();
+    };
+    connect(&m_fontWatcher, &QFileSystemWatcher::directoryChanged, this, onFontWatchChanged);
+    connect(&m_fontWatcher, &QFileSystemWatcher::fileChanged, this, onFontWatchChanged);
+
+    // The platform theme (qtengine) tells each window when its fonts change.
+    qApp->installEventFilter(this);
+    // At startup Qt has already loaded the current fontconfig; only live
+    // changes need to parse fontconfig and all system fonts afresh.
+    readSystemFont(false);
+}
+
+bool Theme::eventFilter(QObject *watched, QEvent *event) {
+    if (event->type() == QEvent::ThemeChange) {
+        m_reloadFontconfig = true;
+        m_fontDebounce.start();
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+qreal Theme::effectiveTextScale(qreal fixedPoints) const {
+    const QString userShell = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/omarchy/shell.toml";
+    if (const qreal scale = shellTextScale(userShell); scale > 0)
+        return scale;
+    if (const qreal scale = shellTextScale(m_directory + "/theme/shell.toml"); scale > 0)
+        return scale;
+    const qreal points = fixedPoints > 0 ? fixedPoints : designPoints;
+    return textScaleFor(points);
+}
+
+void Theme::readSystemFont(bool reloadConfig) {
+    const QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    // A size-only update keeps the family last resolved: the configuration
+    // Qt started with may predate a fonts.conf change resolved since.
+    QString family = !reloadConfig && fixed.family() == m_requestedFamily ? m_resolvedFamily : QString();
+    if (family.isEmpty() && !reloadConfig) {
+        if (FcConfig *current = FcConfigGetCurrent())
+            family = matchFamily(current, fixed.family());
+    }
+    if (family.isEmpty())
+        family = resolveFamily(fixed.family());
+    m_requestedFamily = fixed.family();
+    m_resolvedFamily = family;
+    const qreal scale = effectiveTextScale(fixed.pointSizeF());
+    QFont font(family);
+    font.setStyleHint(QFont::Monospace);
+    font.setPixelSize(qRound(designPixels * scale));
+    // New controls and dialogs take the application's font; what's on screen
+    // follows fontFamily and textScale.
+    if (font != QGuiApplication::font())
+        QGuiApplication::setFont(font);
+    if (family != m_fontFamily || !qFuzzyCompare(scale, m_textScale)) {
+        m_fontFamily = family;
+        m_textScale = scale;
+        emit fontChanged();
     }
 }

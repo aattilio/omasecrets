@@ -13047,3 +13047,67 @@ events:
         - "/usr/pkg"
         - "/opt"
 ...
+
+---
+events:
+  -
+    kind: "find-v1"
+    backtrace:
+      - "/usr/share/cmake/Modules/FindPkgConfig.cmake:769 (find_library)"
+      - "/usr/share/cmake/Modules/FindPkgConfig.cmake:819 (_pkg_find_libs)"
+      - "/usr/share/cmake/Modules/FindPkgConfig.cmake:1285 (_pkg_recalculate)"
+      - "/usr/share/cmake/Modules/FindPkgConfig.cmake:1302 (_pkg_check_modules_internal)"
+      - "CMakeLists.txt:15 (pkg_check_modules)"
+    mode: "library"
+    variable: "pkgcfg_lib_FONTCONFIG_fontconfig"
+    description: "Path to a library."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "fontconfig"
+    candidate_directories:
+      - "/usr/lib/"
+    found: "/usr/lib/libfontconfig.so"
+    search_context:
+      ENV{PATH}:
+        - "/home/kairosci/.local/state/omarchy/agent-accounts/bin"
+        - "/usr/share/omarchy/bin"
+        - "/home/kairosci/.local/share/mise/installs/antigravity-cli/latest"
+        - "/home/kairosci/.local/share/mise/installs/aqua-ninja-build-ninja/latest"
+        - "/home/kairosci/.local/share/mise/installs/cargo-nextest/0.9.152/.mise-bins"
+        - "/home/kairosci/.local/share/mise/installs/codex/latest/bin"
+        - "/home/kairosci/.local/share/mise/installs/flutter/3.50.1/bin"
+        - "/home/kairosci/.local/share/mise/installs/pnpm/latest"
+        - "/home/kairosci/.local/share/mise/installs/node/26.13.1/bin"
+        - "/home/kairosci/.local/share/mise/installs/opencode/latest/bin"
+        - "/home/kairosci/.local/share/mise/installs/pipx-mistral-vibe/latest/bin"
+        - "/home/kairosci/.cargo/bin"
+        - "/home/kairosci/.local/share/mise/installs/uv/latest/.mise-bins"
+        - "/home/kairosci/.local/share/mise/shims"
+        - "/usr/local/sbin"
+        - "/usr/local/bin"
+        - "/usr/bin"
+        - "/home/kairosci/.local/bin"
+        - "/home/kairosci/.local/share/flatpak/exports/bin"
+        - "/usr/bin/site_perl"
+        - "/usr/bin/vendor_perl"
+        - "/usr/bin/core_perl"
+      CMAKE_INSTALL_PREFIX: "/usr/local"
+      CMAKE_SYSTEM_PREFIX_PATH:
+        - "/usr/local"
+        - "/usr"
+        - "/"
+        - "/usr"
+        - "/usr/local"
+        - "/usr/X11R6"
+        - "/usr/pkg"
+        - "/opt"
+      CMAKE_SYSTEM_LIBRARY_PATH:
+        - "/usr/lib/X11"
+...

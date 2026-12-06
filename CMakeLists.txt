@@ -8,10 +8,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
+find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2 Network)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
+pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
 
 add_library(omasecrets-core STATIC
   src/securebytes.cpp
@@ -65,7 +66,7 @@ add_executable(omasecrets-unlock
 )
 target_link_libraries(omasecrets-unlock PRIVATE
   Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus
-  PkgConfig::SODIUM)
+  PkgConfig::SODIUM PkgConfig::FONTCONFIG)
 target_compile_options(omasecrets-unlock PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 if(OMASECRETS_BUILD_TESTS)
@@ -84,6 +85,14 @@ if(OMASECRETS_BUILD_TESTS)
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/secret-tool-smoke.sh
             $<TARGET_FILE:omasecretsd> ${DBUS_CALLER} ${SECRET_TOOL})
   set_tests_properties(omasecrets-secret-service PROPERTIES TIMEOUT 30)
+
+  add_executable(omasecrets-theme-tests tests/test_theme.cpp src/theme.cpp)
+  target_include_directories(omasecrets-theme-tests PRIVATE src)
+  target_link_libraries(omasecrets-theme-tests PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Network Qt6::Test PkgConfig::FONTCONFIG)
+  target_compile_options(omasecrets-theme-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_test(NAME omasecrets-theme COMMAND omasecrets-theme-tests)
+  set_tests_properties(omasecrets-theme PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endif()
 
 include(GNUInstallDirs)

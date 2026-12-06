@@ -71,7 +71,7 @@ ApplicationWindow {
                       : (legacyKeyrings ? qsTr("Existing keyrings found")
                       : (initialized ? qsTr("Unlock your vault") : qsTr("Create your vault")))
                 color: theme.foreground
-                font.pixelSize: 22
+                font.pixelSize: 22 * theme.textScale
                 font.weight: Font.DemiBold
             }
 

@@ -237,6 +237,19 @@ omasecrets-migration-tests/fast:
 .PHONY : omasecrets-migration-tests/fast
 
 #=============================================================================
+# Target rules for targets named omasecrets-theme-tests
+
+# Build rule for target.
+omasecrets-theme-tests: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 omasecrets-theme-tests
+.PHONY : omasecrets-theme-tests
+
+# fast build rule for target.
+omasecrets-theme-tests/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/build
+.PHONY : omasecrets-theme-tests/fast
+
+#=============================================================================
 # Target rules for targets named omasecrets-core_autogen_timestamp_deps
 
 # Build rule for target.
@@ -367,6 +380,32 @@ omasecrets-migration-tests_autogen/fast:
 .PHONY : omasecrets-migration-tests_autogen/fast
 
 #=============================================================================
+# Target rules for targets named omasecrets-theme-tests_autogen_timestamp_deps
+
+# Build rule for target.
+omasecrets-theme-tests_autogen_timestamp_deps: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 omasecrets-theme-tests_autogen_timestamp_deps
+.PHONY : omasecrets-theme-tests_autogen_timestamp_deps
+
+# fast build rule for target.
+omasecrets-theme-tests_autogen_timestamp_deps/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build
+.PHONY : omasecrets-theme-tests_autogen_timestamp_deps/fast
+
+#=============================================================================
+# Target rules for targets named omasecrets-theme-tests_autogen
+
+# Build rule for target.
+omasecrets-theme-tests_autogen: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 omasecrets-theme-tests_autogen
+.PHONY : omasecrets-theme-tests_autogen
+
+# fast build rule for target.
+omasecrets-theme-tests_autogen/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen.dir/build
+.PHONY : omasecrets-theme-tests_autogen/fast
+
+#=============================================================================
 # Convenience rules to build test dependencies.
 
 # Build the dependencies of a test.
@@ -378,6 +417,11 @@ test_prep/omasecrets-migration: cmake_check_build_system
 test_prep/omasecrets-secret-service: cmake_check_build_system
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 test_prep/omasecrets-secret-service
 .PHONY : test_prep/omasecrets-secret-service
+
+# Build the dependencies of a test.
+test_prep/omasecrets-theme: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 test_prep/omasecrets-theme
+.PHONY : test_prep/omasecrets-theme
 
 # Build the dependencies of a test.
 test_prep/all: cmake_check_build_system
@@ -463,6 +507,30 @@ omasecrets-service_autogen/mocs_compilation.s: omasecrets-service_autogen/mocs_c
 omasecrets-service_autogen/mocs_compilation.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-service.dir/build.make CMakeFiles/omasecrets-service.dir/omasecrets-service_autogen/mocs_compilation.cpp.s
 .PHONY : omasecrets-service_autogen/mocs_compilation.cpp.s
+
+omasecrets-theme-tests_autogen/mocs_compilation.o: omasecrets-theme-tests_autogen/mocs_compilation.cpp.o
+.PHONY : omasecrets-theme-tests_autogen/mocs_compilation.o
+
+# target to build an object file
+omasecrets-theme-tests_autogen/mocs_compilation.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/omasecrets-theme-tests_autogen/mocs_compilation.cpp.o
+.PHONY : omasecrets-theme-tests_autogen/mocs_compilation.cpp.o
+
+omasecrets-theme-tests_autogen/mocs_compilation.i: omasecrets-theme-tests_autogen/mocs_compilation.cpp.i
+.PHONY : omasecrets-theme-tests_autogen/mocs_compilation.i
+
+# target to preprocess a source file
+omasecrets-theme-tests_autogen/mocs_compilation.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/omasecrets-theme-tests_autogen/mocs_compilation.cpp.i
+.PHONY : omasecrets-theme-tests_autogen/mocs_compilation.cpp.i
+
+omasecrets-theme-tests_autogen/mocs_compilation.s: omasecrets-theme-tests_autogen/mocs_compilation.cpp.s
+.PHONY : omasecrets-theme-tests_autogen/mocs_compilation.s
+
+# target to generate assembly for a file
+omasecrets-theme-tests_autogen/mocs_compilation.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/omasecrets-theme-tests_autogen/mocs_compilation.cpp.s
+.PHONY : omasecrets-theme-tests_autogen/mocs_compilation.cpp.s
 
 omasecrets-unlock_autogen/UVLADIE3JM/qrc_unlock.o: omasecrets-unlock_autogen/UVLADIE3JM/qrc_unlock.cpp.o
 .PHONY : omasecrets-unlock_autogen/UVLADIE3JM/qrc_unlock.o
@@ -758,6 +826,7 @@ src/theme.o: src/theme.cpp.o
 # target to build an object file
 src/theme.cpp.o:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock.dir/build.make CMakeFiles/omasecrets-unlock.dir/src/theme.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/src/theme.cpp.o
 .PHONY : src/theme.cpp.o
 
 src/theme.i: src/theme.cpp.i
@@ -766,6 +835,7 @@ src/theme.i: src/theme.cpp.i
 # target to preprocess a source file
 src/theme.cpp.i:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock.dir/build.make CMakeFiles/omasecrets-unlock.dir/src/theme.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/src/theme.cpp.i
 .PHONY : src/theme.cpp.i
 
 src/theme.s: src/theme.cpp.s
@@ -774,6 +844,7 @@ src/theme.s: src/theme.cpp.s
 # target to generate assembly for a file
 src/theme.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock.dir/build.make CMakeFiles/omasecrets-unlock.dir/src/theme.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/src/theme.cpp.s
 .PHONY : src/theme.cpp.s
 
 src/unlockcontroller.o: src/unlockcontroller.cpp.o
@@ -944,6 +1015,30 @@ src/vaultsession.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-core.dir/build.make CMakeFiles/omasecrets-core.dir/src/vaultsession.cpp.s
 .PHONY : src/vaultsession.cpp.s
 
+tests/test_theme.o: tests/test_theme.cpp.o
+.PHONY : tests/test_theme.o
+
+# target to build an object file
+tests/test_theme.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/tests/test_theme.cpp.o
+.PHONY : tests/test_theme.cpp.o
+
+tests/test_theme.i: tests/test_theme.cpp.i
+.PHONY : tests/test_theme.i
+
+# target to preprocess a source file
+tests/test_theme.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/tests/test_theme.cpp.i
+.PHONY : tests/test_theme.cpp.i
+
+tests/test_theme.s: tests/test_theme.cpp.s
+.PHONY : tests/test_theme.s
+
+# target to generate assembly for a file
+tests/test_theme.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/tests/test_theme.cpp.s
+.PHONY : tests/test_theme.cpp.s
+
 tests/test_vault_migration.o: tests/test_vault_migration.cpp.o
 .PHONY : tests/test_vault_migration.o
 
@@ -987,6 +1082,8 @@ help:
 	@echo "... omasecrets-migration-tests_autogen_timestamp_deps"
 	@echo "... omasecrets-service_autogen"
 	@echo "... omasecrets-service_autogen_timestamp_deps"
+	@echo "... omasecrets-theme-tests_autogen"
+	@echo "... omasecrets-theme-tests_autogen_timestamp_deps"
 	@echo "... omasecrets-unlock_autogen"
 	@echo "... omasecrets-unlock_autogen_timestamp_deps"
 	@echo "... omasecretsd_autogen"
@@ -994,6 +1091,7 @@ help:
 	@echo "... omasecrets-core"
 	@echo "... omasecrets-migration-tests"
 	@echo "... omasecrets-service"
+	@echo "... omasecrets-theme-tests"
 	@echo "... omasecrets-unlock"
 	@echo "... omasecretsd"
 	@echo "... omasecrets-core_autogen/mocs_compilation.o"
@@ -1005,6 +1103,9 @@ help:
 	@echo "... omasecrets-service_autogen/mocs_compilation.o"
 	@echo "... omasecrets-service_autogen/mocs_compilation.i"
 	@echo "... omasecrets-service_autogen/mocs_compilation.s"
+	@echo "... omasecrets-theme-tests_autogen/mocs_compilation.o"
+	@echo "... omasecrets-theme-tests_autogen/mocs_compilation.i"
+	@echo "... omasecrets-theme-tests_autogen/mocs_compilation.s"
 	@echo "... omasecrets-unlock_autogen/UVLADIE3JM/qrc_unlock.o"
 	@echo "... omasecrets-unlock_autogen/UVLADIE3JM/qrc_unlock.i"
 	@echo "... omasecrets-unlock_autogen/UVLADIE3JM/qrc_unlock.s"
@@ -1065,6 +1166,9 @@ help:
 	@echo "... src/vaultsession.o"
 	@echo "... src/vaultsession.i"
 	@echo "... src/vaultsession.s"
+	@echo "... tests/test_theme.o"
+	@echo "... tests/test_theme.i"
+	@echo "... tests/test_theme.s"
 	@echo "... tests/test_vault_migration.o"
 	@echo "... tests/test_vault_migration.i"
 	@echo "... tests/test_vault_migration.s"

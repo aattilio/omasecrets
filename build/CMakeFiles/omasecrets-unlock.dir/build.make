@@ -178,6 +178,7 @@ omasecrets-unlock: /usr/lib/libQt6Qml.so.6.12.1
 omasecrets-unlock: /usr/lib/libQt6Network.so.6.12.1
 omasecrets-unlock: /usr/lib/libQt6Core.so.6.12.1
 omasecrets-unlock: /usr/lib/libsodium.so
+omasecrets-unlock: /usr/lib/libfontconfig.so
 omasecrets-unlock: CMakeFiles/omasecrets-unlock.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Linking CXX executable omasecrets-unlock"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/omasecrets-unlock.dir/link.txt --verbose=$(VERBOSE)

@@ -1,10 +1,10 @@
-Start testing: Dec 06 17:23 CET
+Start testing: Dec 06 17:41 CET
 ----------------------------------------------------------
-1/2 Testing: omasecrets-migration
-1/2 Test: omasecrets-migration
+1/3 Testing: omasecrets-migration
+1/3 Test: omasecrets-migration
 Command: "/usr/bin/dbus-run-session" "--" "/home/kairosci/prwork/sync/omasecrets/build/omasecrets-migration-tests"
 Directory: /home/kairosci/prwork/sync/omasecrets/build
-"omasecrets-migration" start time: Dec 06 17:23 CET
+"omasecrets-migration" start time: Dec 06 17:41 CET
 Output:
 ----------------------------------------------------------
 ********* Start testing of VaultMigrationTests *********
@@ -17,32 +17,55 @@ PASS   : VaultMigrationTests::importsGnomeKeyringsAndKeepsLegacyFilesUntouched()
 PASS   : VaultMigrationTests::importsGnomeKeyringsUpstreamFixture()
 PASS   : VaultMigrationTests::wrongGnomeKeyringPasswordImportsNothing()
 PASS   : VaultMigrationTests::cleanupTestCase()
-Totals: 8 passed, 0 failed, 0 skipped, 0 blacklisted, 772ms
+Totals: 8 passed, 0 failed, 0 skipped, 0 blacklisted, 828ms
 ********* Finished testing of VaultMigrationTests *********
 <end of output>
-Test time =   0.83 sec
+Test time =   0.86 sec
 ----------------------------------------------------------
 Test Passed.
-"omasecrets-migration" end time: Dec 06 17:23 CET
+"omasecrets-migration" end time: Dec 06 17:41 CET
 "omasecrets-migration" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-2/2 Testing: omasecrets-secret-service
-2/2 Test: omasecrets-secret-service
+2/3 Testing: omasecrets-secret-service
+2/3 Test: omasecrets-secret-service
 Command: "/home/kairosci/prwork/sync/omasecrets/tests/secret-tool-smoke.sh" "/home/kairosci/prwork/sync/omasecrets/build/omasecretsd" "/usr/bin/gdbus" "/usr/bin/secret-tool"
 Directory: /home/kairosci/prwork/sync/omasecrets/build
-"omasecrets-secret-service" start time: Dec 06 17:23 CET
+"omasecrets-secret-service" start time: Dec 06 17:41 CET
 Output:
 ----------------------------------------------------------
-dbus-daemon[2895272]: [session uid=1000 pid=2895272 pidfd=4] Activating service name='org.freedesktop.secrets' requested by ':1.0' (uid=1000 pid=2895274 comm="/usr/bin/gdbus call --session --dest org.freedeskt")
-dbus-daemon[2895272]: [session uid=1000 pid=2895272 pidfd=4] Successfully activated service 'org.freedesktop.secrets'
+dbus-daemon[2907691]: [session uid=1000 pid=2907691 pidfd=4] Activating service name='org.freedesktop.secrets' requested by ':1.0' (uid=1000 pid=2907693 comm="/usr/bin/gdbus call --session --dest org.freedeskt")
+dbus-daemon[2907691]: [session uid=1000 pid=2907691 pidfd=4] Successfully activated service 'org.freedesktop.secrets'
 Secret Service DH store, lookup, lock, and unlock passed
 <end of output>
-Test time =   0.63 sec
+Test time =   0.61 sec
 ----------------------------------------------------------
 Test Passed.
-"omasecrets-secret-service" end time: Dec 06 17:23 CET
+"omasecrets-secret-service" end time: Dec 06 17:41 CET
 "omasecrets-secret-service" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-End testing: Dec 06 17:23 CET
+3/3 Testing: omasecrets-theme
+3/3 Test: omasecrets-theme
+Command: "/home/kairosci/prwork/sync/omasecrets/build/omasecrets-theme-tests"
+Directory: /home/kairosci/prwork/sync/omasecrets/build
+"omasecrets-theme" start time: Dec 06 17:41 CET
+Output:
+----------------------------------------------------------
+********* Start testing of OmasecretsThemeTests *********
+Config: Using QtTest library 6.12.1, Qt 6.12.1 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), omarchy 4.6.0.r8938.g8351a14
+PASS   : OmasecretsThemeTests::initTestCase()
+PASS   : OmasecretsThemeTests::readsColorsToml()
+PASS   : OmasecretsThemeTests::textScaleFollowsShellToml()
+PASS   : OmasecretsThemeTests::cleanupTestCase()
+Totals: 4 passed, 0 failed, 0 skipped, 0 blacklisted, 24ms
+********* Finished testing of OmasecretsThemeTests *********
+<end of output>
+Test time =   0.14 sec
+----------------------------------------------------------
+Test Passed.
+"omasecrets-theme" end time: Dec 06 17:41 CET
+"omasecrets-theme" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 06 17:41 CET

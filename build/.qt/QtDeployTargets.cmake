@@ -1,4 +1,4 @@
-set(__QT_DEPLOY_TARGETS "omasecrets-core;omasecrets-service;omasecretsd;omasecrets-unlock;omasecrets-migration-tests")
+set(__QT_DEPLOY_TARGETS "omasecrets-core;omasecrets-service;omasecretsd;omasecrets-unlock;omasecrets-migration-tests;omasecrets-theme-tests")
 set(__QT_DEPLOY_TARGET_omasecrets-core_FILE "/home/kairosci/prwork/sync/omasecrets/build/libomasecrets-core.a")
 set(__QT_DEPLOY_TARGET_omasecrets-core_TYPE STATIC_LIBRARY)
 set(__QT_DEPLOY_TARGET_omasecrets-service_FILE "/home/kairosci/prwork/sync/omasecrets/build/libomasecrets-service.a")
@@ -9,3 +9,5 @@ set(__QT_DEPLOY_TARGET_omasecrets-unlock_FILE "/home/kairosci/prwork/sync/omasec
 set(__QT_DEPLOY_TARGET_omasecrets-unlock_TYPE EXECUTABLE)
 set(__QT_DEPLOY_TARGET_omasecrets-migration-tests_FILE "/home/kairosci/prwork/sync/omasecrets/build/omasecrets-migration-tests")
 set(__QT_DEPLOY_TARGET_omasecrets-migration-tests_TYPE EXECUTABLE)
+set(__QT_DEPLOY_TARGET_omasecrets-theme-tests_FILE "/home/kairosci/prwork/sync/omasecrets/build/omasecrets-theme-tests")
+set(__QT_DEPLOY_TARGET_omasecrets-theme-tests_TYPE EXECUTABLE)

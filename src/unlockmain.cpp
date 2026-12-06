@@ -20,6 +20,7 @@ int main(int argc, char* argv[]) {
 
   omasecrets::UnlockController controller;
   Theme theme;
+  theme.followSystemFont();
   QQmlApplicationEngine engine;
   engine.rootContext()->setContextProperty(QStringLiteral("unlockController"), &controller);
   engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);

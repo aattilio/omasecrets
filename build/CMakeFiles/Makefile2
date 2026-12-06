@@ -68,6 +68,7 @@ all: CMakeFiles/omasecrets-service.dir/all
 all: CMakeFiles/omasecretsd.dir/all
 all: CMakeFiles/omasecrets-unlock.dir/all
 all: CMakeFiles/omasecrets-migration-tests.dir/all
+all: CMakeFiles/omasecrets-theme-tests.dir/all
 .PHONY : all
 
 # The main recursive "codegen" target.
@@ -76,6 +77,7 @@ codegen: CMakeFiles/omasecrets-service.dir/codegen
 codegen: CMakeFiles/omasecretsd.dir/codegen
 codegen: CMakeFiles/omasecrets-unlock.dir/codegen
 codegen: CMakeFiles/omasecrets-migration-tests.dir/codegen
+codegen: CMakeFiles/omasecrets-theme-tests.dir/codegen
 .PHONY : codegen
 
 # The main recursive "preinstall" target.
@@ -88,6 +90,7 @@ clean: CMakeFiles/omasecrets-service.dir/clean
 clean: CMakeFiles/omasecretsd.dir/clean
 clean: CMakeFiles/omasecrets-unlock.dir/clean
 clean: CMakeFiles/omasecrets-migration-tests.dir/clean
+clean: CMakeFiles/omasecrets-theme-tests.dir/clean
 clean: CMakeFiles/omasecrets-core_autogen_timestamp_deps.dir/clean
 clean: CMakeFiles/omasecrets-core_autogen.dir/clean
 clean: CMakeFiles/omasecrets-service_autogen_timestamp_deps.dir/clean
@@ -98,6 +101,8 @@ clean: CMakeFiles/omasecrets-unlock_autogen_timestamp_deps.dir/clean
 clean: CMakeFiles/omasecrets-unlock_autogen.dir/clean
 clean: CMakeFiles/omasecrets-migration-tests_autogen_timestamp_deps.dir/clean
 clean: CMakeFiles/omasecrets-migration-tests_autogen.dir/clean
+clean: CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/clean
+clean: CMakeFiles/omasecrets-theme-tests_autogen.dir/clean
 .PHONY : clean
 
 #=============================================================================
@@ -177,7 +182,7 @@ CMakeFiles/omasecretsd.dir/all: CMakeFiles/omasecretsd_autogen_timestamp_deps.di
 CMakeFiles/omasecretsd.dir/all: CMakeFiles/omasecretsd_autogen.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecretsd.dir/build.make CMakeFiles/omasecretsd.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecretsd.dir/build.make CMakeFiles/omasecretsd.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=32,33,34 "Built target omasecretsd"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=37,38,39 "Built target omasecretsd"
 .PHONY : CMakeFiles/omasecretsd.dir/all
 
 # Build rule for subdir invocation for target.
@@ -194,7 +199,7 @@ omasecretsd: CMakeFiles/omasecretsd.dir/rule
 # codegen rule for target.
 CMakeFiles/omasecretsd.dir/codegen: CMakeFiles/omasecretsd_autogen_timestamp_deps.dir/codegen
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecretsd.dir/build.make CMakeFiles/omasecretsd.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=32,33,34 "Finished codegen for target omasecretsd"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=37,38,39 "Finished codegen for target omasecretsd"
 .PHONY : CMakeFiles/omasecretsd.dir/codegen
 
 # clean rule for target.
@@ -210,7 +215,7 @@ CMakeFiles/omasecrets-unlock.dir/all: CMakeFiles/omasecrets-unlock_autogen_times
 CMakeFiles/omasecrets-unlock.dir/all: CMakeFiles/omasecrets-unlock_autogen.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock.dir/build.make CMakeFiles/omasecrets-unlock.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock.dir/build.make CMakeFiles/omasecrets-unlock.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=24,25,26,27,28,29,30 "Built target omasecrets-unlock"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=29,30,31,32,33,34,35 "Built target omasecrets-unlock"
 .PHONY : CMakeFiles/omasecrets-unlock.dir/all
 
 # Build rule for subdir invocation for target.
@@ -227,7 +232,7 @@ omasecrets-unlock: CMakeFiles/omasecrets-unlock.dir/rule
 # codegen rule for target.
 CMakeFiles/omasecrets-unlock.dir/codegen: CMakeFiles/omasecrets-unlock_autogen_timestamp_deps.dir/codegen
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock.dir/build.make CMakeFiles/omasecrets-unlock.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=24,25,26,27,28,29,30 "Finished codegen for target omasecrets-unlock"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=29,30,31,32,33,34,35 "Finished codegen for target omasecrets-unlock"
 .PHONY : CMakeFiles/omasecrets-unlock.dir/codegen
 
 # clean rule for target.
@@ -269,6 +274,39 @@ CMakeFiles/omasecrets-migration-tests.dir/codegen: CMakeFiles/omasecrets-migrati
 CMakeFiles/omasecrets-migration-tests.dir/clean:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-migration-tests.dir/build.make CMakeFiles/omasecrets-migration-tests.dir/clean
 .PHONY : CMakeFiles/omasecrets-migration-tests.dir/clean
+
+#=============================================================================
+# Target rules for target CMakeFiles/omasecrets-theme-tests.dir
+
+# All Build rule for target.
+CMakeFiles/omasecrets-theme-tests.dir/all: CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/all
+CMakeFiles/omasecrets-theme-tests.dir/all: CMakeFiles/omasecrets-theme-tests_autogen.dir/all
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=24,25,26,27 "Built target omasecrets-theme-tests"
+.PHONY : CMakeFiles/omasecrets-theme-tests.dir/all
+
+# Build rule for subdir invocation for target.
+CMakeFiles/omasecrets-theme-tests.dir/rule: cmake_check_build_system
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles 5
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/omasecrets-theme-tests.dir/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles 0
+.PHONY : CMakeFiles/omasecrets-theme-tests.dir/rule
+
+# Convenience name for target.
+omasecrets-theme-tests: CMakeFiles/omasecrets-theme-tests.dir/rule
+.PHONY : omasecrets-theme-tests
+
+# codegen rule for target.
+CMakeFiles/omasecrets-theme-tests.dir/codegen: CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/codegen
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/codegen
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=24,25,26,27 "Finished codegen for target omasecrets-theme-tests"
+.PHONY : CMakeFiles/omasecrets-theme-tests.dir/codegen
+
+# clean rule for target.
+CMakeFiles/omasecrets-theme-tests.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests.dir/build.make CMakeFiles/omasecrets-theme-tests.dir/clean
+.PHONY : CMakeFiles/omasecrets-theme-tests.dir/clean
 
 #=============================================================================
 # Target rules for target CMakeFiles/omasecrets-core_autogen_timestamp_deps.dir
@@ -437,7 +475,7 @@ CMakeFiles/omasecretsd_autogen_timestamp_deps.dir/clean:
 CMakeFiles/omasecretsd_autogen.dir/all: CMakeFiles/omasecretsd_autogen_timestamp_deps.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecretsd_autogen.dir/build.make CMakeFiles/omasecretsd_autogen.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecretsd_autogen.dir/build.make CMakeFiles/omasecretsd_autogen.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=35 "Built target omasecretsd_autogen"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=40 "Built target omasecretsd_autogen"
 .PHONY : CMakeFiles/omasecretsd_autogen.dir/all
 
 # Build rule for subdir invocation for target.
@@ -454,7 +492,7 @@ omasecretsd_autogen: CMakeFiles/omasecretsd_autogen.dir/rule
 # codegen rule for target.
 CMakeFiles/omasecretsd_autogen.dir/codegen: CMakeFiles/omasecretsd_autogen_timestamp_deps.dir/codegen
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecretsd_autogen.dir/build.make CMakeFiles/omasecretsd_autogen.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=35 "Finished codegen for target omasecretsd_autogen"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=40 "Finished codegen for target omasecretsd_autogen"
 .PHONY : CMakeFiles/omasecretsd_autogen.dir/codegen
 
 # clean rule for target.
@@ -501,7 +539,7 @@ CMakeFiles/omasecrets-unlock_autogen_timestamp_deps.dir/clean:
 CMakeFiles/omasecrets-unlock_autogen.dir/all: CMakeFiles/omasecrets-unlock_autogen_timestamp_deps.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock_autogen.dir/build.make CMakeFiles/omasecrets-unlock_autogen.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock_autogen.dir/build.make CMakeFiles/omasecrets-unlock_autogen.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=31 "Built target omasecrets-unlock_autogen"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=36 "Built target omasecrets-unlock_autogen"
 .PHONY : CMakeFiles/omasecrets-unlock_autogen.dir/all
 
 # Build rule for subdir invocation for target.
@@ -518,7 +556,7 @@ omasecrets-unlock_autogen: CMakeFiles/omasecrets-unlock_autogen.dir/rule
 # codegen rule for target.
 CMakeFiles/omasecrets-unlock_autogen.dir/codegen: CMakeFiles/omasecrets-unlock_autogen_timestamp_deps.dir/codegen
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-unlock_autogen.dir/build.make CMakeFiles/omasecrets-unlock_autogen.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=31 "Finished codegen for target omasecrets-unlock_autogen"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=36 "Finished codegen for target omasecrets-unlock_autogen"
 .PHONY : CMakeFiles/omasecrets-unlock_autogen.dir/codegen
 
 # clean rule for target.
@@ -591,6 +629,70 @@ CMakeFiles/omasecrets-migration-tests_autogen.dir/clean:
 .PHONY : CMakeFiles/omasecrets-migration-tests_autogen.dir/clean
 
 #=============================================================================
+# Target rules for target CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir
+
+# All Build rule for target.
+CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/all:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num= "Built target omasecrets-theme-tests_autogen_timestamp_deps"
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/all
+
+# Build rule for subdir invocation for target.
+CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/rule: cmake_check_build_system
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles 0
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles 0
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/rule
+
+# Convenience name for target.
+omasecrets-theme-tests_autogen_timestamp_deps: CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/rule
+.PHONY : omasecrets-theme-tests_autogen_timestamp_deps
+
+# codegen rule for target.
+CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/codegen:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/codegen
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num= "Finished codegen for target omasecrets-theme-tests_autogen_timestamp_deps"
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/codegen
+
+# clean rule for target.
+CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/clean
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/clean
+
+#=============================================================================
+# Target rules for target CMakeFiles/omasecrets-theme-tests_autogen.dir
+
+# All Build rule for target.
+CMakeFiles/omasecrets-theme-tests_autogen.dir/all: CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/all
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=28 "Built target omasecrets-theme-tests_autogen"
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen.dir/all
+
+# Build rule for subdir invocation for target.
+CMakeFiles/omasecrets-theme-tests_autogen.dir/rule: cmake_check_build_system
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles 1
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/omasecrets-theme-tests_autogen.dir/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/kairosci/prwork/sync/omasecrets/build/CMakeFiles 0
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen.dir/rule
+
+# Convenience name for target.
+omasecrets-theme-tests_autogen: CMakeFiles/omasecrets-theme-tests_autogen.dir/rule
+.PHONY : omasecrets-theme-tests_autogen
+
+# codegen rule for target.
+CMakeFiles/omasecrets-theme-tests_autogen.dir/codegen: CMakeFiles/omasecrets-theme-tests_autogen_timestamp_deps.dir/codegen
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen.dir/codegen
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/kairosci/prwork/sync/omasecrets/build/CMakeFiles --progress-num=28 "Finished codegen for target omasecrets-theme-tests_autogen"
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen.dir/codegen
+
+# clean rule for target.
+CMakeFiles/omasecrets-theme-tests_autogen.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/omasecrets-theme-tests_autogen.dir/build.make CMakeFiles/omasecrets-theme-tests_autogen.dir/clean
+.PHONY : CMakeFiles/omasecrets-theme-tests_autogen.dir/clean
+
+#=============================================================================
 # Targets to build the dependencies of tests.
 
 # Build the dependencies of a test.
@@ -601,9 +703,14 @@ test_prep/omasecrets-migration: CMakeFiles/omasecrets-migration-tests.dir/all
 test_prep/omasecrets-secret-service: CMakeFiles/omasecretsd.dir/all
 .PHONY : test_prep/omasecrets-secret-service
 
+# Build the dependencies of a test.
+test_prep/omasecrets-theme: CMakeFiles/omasecrets-theme-tests.dir/all
+.PHONY : test_prep/omasecrets-theme
+
 # Build the dependencies of all tests.
 test_prep/all: test_prep/omasecrets-migration
 test_prep/all: test_prep/omasecrets-secret-service
+test_prep/all: test_prep/omasecrets-theme
 .PHONY : test_prep/all
 
 install_prep/Unspecified: CMakeFiles/omasecrets-unlock.dir/all

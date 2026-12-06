@@ -41,6 +41,7 @@ template <> constexpr inline auto Theme::qt_create_metaobjectdata<qt_meta_tag_ZN
         "Theme",
         "changed",
         "",
+        "fontChanged",
         "accent",
         "QColor",
         "accentForeground",
@@ -49,28 +50,36 @@ template <> constexpr inline auto Theme::qt_create_metaobjectdata<qt_meta_tag_ZN
         "colors",
         "QVariantMap",
         "light",
-        "radius"
+        "radius",
+        "fontFamily",
+        "textScale"
     };
 
     QtMocHelpers::UintData qt_methods {
         // Signal 'changed'
         QtMocHelpers::SignalData<void()>(1, 2, QMC::AccessPublic, QMetaType::Void),
+        // Signal 'fontChanged'
+        QtMocHelpers::SignalData<void()>(3, 2, QMC::AccessPublic, QMetaType::Void),
     };
     QtMocHelpers::UintData qt_properties {
         // property 'accent'
-        QtMocHelpers::PropertyData<QColor>(3, 0x80000000 | 4, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
+        QtMocHelpers::PropertyData<QColor>(4, 0x80000000 | 5, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
         // property 'accentForeground'
-        QtMocHelpers::PropertyData<QColor>(5, 0x80000000 | 4, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
+        QtMocHelpers::PropertyData<QColor>(6, 0x80000000 | 5, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
         // property 'background'
-        QtMocHelpers::PropertyData<QColor>(6, 0x80000000 | 4, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
+        QtMocHelpers::PropertyData<QColor>(7, 0x80000000 | 5, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
         // property 'foreground'
-        QtMocHelpers::PropertyData<QColor>(7, 0x80000000 | 4, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
+        QtMocHelpers::PropertyData<QColor>(8, 0x80000000 | 5, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
         // property 'colors'
-        QtMocHelpers::PropertyData<QVariantMap>(8, 0x80000000 | 9, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
+        QtMocHelpers::PropertyData<QVariantMap>(9, 0x80000000 | 10, QMC::DefaultPropertyFlags | QMC::EnumOrFlag, 0),
         // property 'light'
-        QtMocHelpers::PropertyData<bool>(10, QMetaType::Bool, QMC::DefaultPropertyFlags, 0),
+        QtMocHelpers::PropertyData<bool>(11, QMetaType::Bool, QMC::DefaultPropertyFlags, 0),
         // property 'radius'
-        QtMocHelpers::PropertyData<int>(11, QMetaType::Int, QMC::DefaultPropertyFlags, 0),
+        QtMocHelpers::PropertyData<int>(12, QMetaType::Int, QMC::DefaultPropertyFlags, 0),
+        // property 'fontFamily'
+        QtMocHelpers::PropertyData<QString>(13, QMetaType::QString, QMC::DefaultPropertyFlags, 1),
+        // property 'textScale'
+        QtMocHelpers::PropertyData<qreal>(14, QMetaType::QReal, QMC::DefaultPropertyFlags, 1),
     };
     QtMocHelpers::UintData qt_enums {
     };
@@ -93,11 +102,14 @@ void Theme::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, void 
     if (_c == QMetaObject::InvokeMetaMethod) {
         switch (_id) {
         case 0: _t->changed(); break;
+        case 1: _t->fontChanged(); break;
         default: ;
         }
     }
     if (_c == QMetaObject::IndexOfMethod) {
         if (QtMocHelpers::indexOfMethod<void (Theme::*)()>(_a, &Theme::changed, 0))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (Theme::*)()>(_a, &Theme::fontChanged, 1))
             return;
     }
     if (_c == QMetaObject::ReadProperty) {
@@ -110,6 +122,8 @@ void Theme::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, void 
         case 4: *reinterpret_cast<QVariantMap*>(_v) = _t->colors(); break;
         case 5: *reinterpret_cast<bool*>(_v) = _t->light(); break;
         case 6: *reinterpret_cast<int*>(_v) = _t->radius(); break;
+        case 7: *reinterpret_cast<QString*>(_v) = _t->fontFamily(); break;
+        case 8: *reinterpret_cast<qreal*>(_v) = _t->textScale(); break;
         default: break;
         }
     }
@@ -134,20 +148,20 @@ int Theme::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 1)
+        if (_id < 2)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 1;
+        _id -= 2;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 1)
+        if (_id < 2)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 1;
+        _id -= 2;
     }
     if (_c == QMetaObject::ReadProperty || _c == QMetaObject::WriteProperty
             || _c == QMetaObject::ResetProperty || _c == QMetaObject::BindableProperty
             || _c == QMetaObject::RegisterPropertyMetaType) {
         qt_static_metacall(this, _c, _id, _a);
-        _id -= 7;
+        _id -= 9;
     }
     return _id;
 }
@@ -156,5 +170,11 @@ int Theme::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
 void Theme::changed()
 {
     QMetaObject::activate(this, &staticMetaObject, 0, nullptr);
+}
+
+// SIGNAL 1
+void Theme::fontChanged()
+{
+    QMetaObject::activate(this, &staticMetaObject, 1, nullptr);
 }
 QT_WARNING_POP
