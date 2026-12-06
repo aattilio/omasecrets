@@ -4,7 +4,7 @@ Omasecrets is the C++ replacement for the secret-storage role used by Omarchy. I
 
 ## Compatibility target
 
-The minimum desktop contract is the freedesktop Secret Service API and the XDG Secret portal backend. Secret Service clients include browsers and applications using `libsecret`; the portal returns a stable, per-application master secret to sandboxed clients. The interfaces are documented by the [Secret Service specification](https://specifications.freedesktop.org/secret-service/latest/) and the [XDG Secret portal specification](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Secret.html).
+The minimum desktop contract is the freedesktop Secret Service API and the XDG Secret portal backend. Secret Service clients include browsers and applications using `libsecret`; the portal returns a stable, per-application master secret to sandboxed clients. The interfaces are documented by the [Secret Service specification](https://specifications.freedesktop.org/secret-service/latest/) and the [public XDG Secret portal specification](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Secret.html) and its [backend interface](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Secret.html).
 
 The current credential manager also provides local and remote provider backends, a combined collection, an SSH agent, live TOTP files, passkeys through a virtual authenticator, PAM-assisted unlock, and a FUSE view of SSH metadata. Omasecrets initially targets Secret Service and the Secret portal; each other enabled workflow needs an explicit replacement or removal decision before that workflow is retired.
 
@@ -61,7 +61,14 @@ mv -f -- "$vault.restore" "$vault"
 
 Keep the Omasecrets ciphertext and the encrypted backup. Reactivate a provider that understands the existing Rosec configuration, confirm that its items are readable, and only then decide whether to remove either copy. This restores the original primary Rosec vault; secondary vault and keyring sources were never modified by Omasecrets.
 
+## Recovering GNOME Keyring and active-provider data
+
+GNOME Keyring files under `$XDG_DATA_HOME/keyrings` and Rosec secondary vaults are read without being moved or deleted. Import requires the existing keyring password; Omasecrets cannot decrypt an unavailable, corrupt, or locked source without it. If import reports a source error, keep those original files and the existing provider installed, fix or restore the source with its compatible provider, then retry. Do not initialize a new empty vault while legacy data is still detected.
+
+Import from a running Secret Service also reads items through the public protocol and does not delete them from that provider. If you need to return to it, stop Omasecrets and disable its D-Bus activation before re-enabling the previous provider. Keep all source files until the imported collections have been verified in Omasecrets.
+
 ## Unlock decision
+
 The old Omarchy setup creates a passwordless GNOME Keyring. Keeping that behavior would remove meaningful at-rest protection, so Omasecrets must not silently reproduce it. The selected model prompts for a vault password only when a client needs a locked collection or item; it does not open the unlock window at login. There is no PAM handoff or login-password reuse.
 
 The prompt must be explicit, leave the vault locked if cancelled, and clear mutable password buffers after key derivation. Browser secrets become available after unlock.
