@@ -308,7 +308,7 @@ class SecretServiceHarness final {
 
 QStringList backupNames(const QString& directory, const QString& vaultFileName) {
   return QDir(directory).entryList(
-      {vaultFileName + QStringLiteral(".legacy-original-*.vault")}, QDir::Files);
+      {vaultFileName + QStringLiteral(".rosec-original-*.vault")}, QDir::Files);
 }
 
 // GNOME Keyring wire-format helpers for fixture generation.
@@ -521,10 +521,12 @@ class VaultMigrationTests final : public QObject {
     QTemporaryDir temporary;
     QVERIFY(temporary.isValid());
     const QString configHome = temporary.path() + QStringLiteral("/config");
+    const QString dataHome = temporary.path() + QStringLiteral("/data");
     const QString first = temporary.path() + QStringLiteral("/primary.vault");
     const QString second = temporary.path() + QStringLiteral("/work.vault");
     const QString third = temporary.path() + QStringLiteral("/personal.vault");
     ScopedEnvironment configEnv("XDG_CONFIG_HOME", configHome.toUtf8());
+    ScopedEnvironment dataEnv("XDG_DATA_HOME", dataHome.toUtf8());
 
     const QList<QPair<quint32, QString>> fixtureData{
         {2, QStringLiteral("default_keyring")},

@@ -387,7 +387,7 @@ bool SecretService::importRosecVault(QByteArray password) {
     document.mergeFrom(omasecrets::importGnomeKeyrings(keyrings, securePassword.view()));
   }
   static_cast<void>(omasecrets::importSecretServiceItems(document));
-  const auto backupPath = m_vault.path() + QStringLiteral(".legacy-original-") +
+  const auto backupPath = m_vault.path() + QStringLiteral(".rosec-original-") +
                           QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".vault");
   if (!VaultFile::backup(m_vault.path(), backupPath)) {
     throw std::runtime_error("the original vault could not be backed up");
