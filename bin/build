@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+app_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+app="$(basename "$app_root")"
+parent="$(dirname "$app_root")"
+
+# The Omarchy monorepo keeps apps under apps/<name> and builds them from the
+# repository root through OMARCHY_APP. A standalone checkout builds its own root.
+if [ "$(basename "$parent")" = "apps" ] &&
+   [ -f "$parent/../CMakeLists.txt" ] &&
+   grep -q 'OMARCHY_APP' "$parent/../CMakeLists.txt"; then
+  root="$(cd "$parent/.." && pwd)"
+  build_dir="${BUILD_DIR:-$root/build/$app}"
+  cmake -S "$root" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release -DOMARCHY_APP="$app" >/dev/null
+else
+  build_dir="${BUILD_DIR:-$app_root/build}"
+  cmake -S "$app_root" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release >/dev/null
+fi
+cmake --build "$build_dir" -j"$(nproc)" "$@"
