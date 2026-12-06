@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/omasecretsd.dir/omasecretsd_autogen/mocs_compilation.cpp.o CMakeFiles/omasecretsd.dir/src/daemonmain.cpp.o -o omasecretsd  libomasecrets-service.a /usr/lib/libQt6DBus.so.6.12.1 libomasecrets-core.a /usr/lib/libQt6Core.so.6.12.1 /usr/lib/libcrypto.so /usr/lib/libsodium.so

@@ -1,0 +1,2 @@
+/usr/bin/ar qc libomasecrets-service.a "CMakeFiles/omasecrets-service.dir/omasecrets-service_autogen/mocs_compilation.cpp.o" "CMakeFiles/omasecrets-service.dir/src/secretservice.cpp.o" "CMakeFiles/omasecrets-service.dir/src/secretvalue.cpp.o"
+/usr/bin/ranlib libomasecrets-service.a
