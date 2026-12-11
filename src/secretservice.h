@@ -49,6 +49,8 @@ class SecretService final : public QDBusVirtualObject {
   struct PendingRequest final {
     QDBusConnection connection;
     QDBusMessage message;
+    QString handle;
+    QString owner;
   };
   [[nodiscard]] bool initializeVault(QByteArray password);
   [[nodiscard]] bool importRosecVault(QByteArray password);
