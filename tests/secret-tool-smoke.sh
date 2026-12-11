@@ -31,6 +31,7 @@ export DBUS_CALLER_BIN="$gdbus"
 dbus-run-session -- bash -c '
 set -euo pipefail
 export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+dbus-update-activation-environment DBUS_SYSTEM_BUS_ADDRESS
 cleanup_service() {
   local pid_file="$HOME/.local/state/omasecretsd.pid"
   if [[ -s "$pid_file" ]]; then
