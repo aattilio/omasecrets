@@ -62,7 +62,7 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   if (!bus.registerVirtualObject(QStringLiteral("/org/freedesktop/portal/desktop"),
-                                 &service, QDBusConnection::SingleNode)) {
+                                 &service, QDBusConnection::SubPath)) {
     qCritical().noquote() << "omasecretsd: cannot register Secret portal object:"
                           << bus.lastError().message();
     return 1;

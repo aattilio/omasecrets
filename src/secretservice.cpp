@@ -31,6 +31,8 @@ namespace {
 
 constexpr char kRootPath[] = "/org/freedesktop/secrets";
 constexpr char kPortalPath[] = "/org/freedesktop/portal/desktop";
+constexpr char kPortalRequestPrefix[] = "/org/freedesktop/portal/desktop/request/";
+constexpr char kPortalRequestInterface[] = "org.freedesktop.impl.portal.Request";
 constexpr char kAliasPrefix[] = "/org/freedesktop/secrets/aliases/";
 constexpr char kPromptContainerPath[] = "/org/freedesktop/secrets/prompt";
 constexpr char kPromptPrefix[] = "/org/freedesktop/secrets/prompt/";
@@ -146,6 +148,14 @@ QString portalIntrospection() {
       "<arg name='property' type='s' direction='in'/><arg name='value' type='v' direction='out'/></method>"
       "<method name='GetAll'><arg name='interface' type='s' direction='in'/>"
       "<arg name='properties' type='a{sv}' direction='out'/></method>"
+      "</interface></node>");
+}
+
+QString portalRequestIntrospection() {
+  return QStringLiteral(
+      "<node><interface name='org.freedesktop.impl.portal.Request'>"
+      "<method name='Close'/><signal name='Created'/>"
+      "<property name='version' type='u' access='read'/>"
       "</interface></node>");
 }
 
@@ -678,6 +688,11 @@ void SecretService::emitLockStateChanged(bool locked) {
 
 QString SecretService::introspect(const QString& path) const {
   if (path == QLatin1String(kPortalPath)) return portalIntrospection();
+  if (path.startsWith(QLatin1String(kPortalRequestPrefix))) {
+    for (const auto& request : m_pendingRequests) {
+      if (request.handle == path) return portalRequestIntrospection();
+    }
+  }
   if (path == QLatin1String(kRootPath)) return serviceIntrospection();
   if (path.startsWith(QLatin1String(kAliasPrefix)) &&
       path.mid(static_cast<qsizetype>(sizeof(kAliasPrefix) - 1))
@@ -739,6 +754,33 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                      QStringLiteral("Secret Service requires an authenticated bus caller"));
   }
 
+  if (message.interface() == QLatin1String(kPortalRequestInterface) &&
+      message.member() == QStringLiteral("Close") &&
+      message.path().startsWith(QLatin1String(kPortalRequestPrefix)) &&
+      message.arguments().isEmpty()) {
+    auto request = std::find_if(m_pendingRequests.begin(), m_pendingRequests.end(),
+                                [&message](const PendingRequest& pending) {
+      return pending.handle == message.path();
+    });
+    if (request == m_pendingRequests.end()) {
+      return sendError(message, connection,
+                       QStringLiteral("org.freedesktop.DBus.Error.UnknownObject"),
+                       QStringLiteral("portal request does not exist"));
+    }
+    if (request->owner != caller) {
+      return sendError(message, connection,
+                       QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"),
+                       QStringLiteral("portal request belongs to another caller"));
+    }
+    const auto pending = *request;
+    m_pendingRequests.erase(request);
+    static_cast<void>(connection.send(message.createReply()));
+    const QList<QVariant> output{QVariant::fromValue(quint32(1)),
+                                 QVariant::fromValue(QVariantMap{})};
+    static_cast<void>(pending.connection.send(pending.message.createReply(output)));
+    return true;
+  }
+
   if (message.interface() == QStringLiteral("org.freedesktop.Secret.Prompt") &&
       message.path().startsWith(QLatin1String(kPromptPrefix))) {
     auto prompt = m_prompts.constFind(message.path());
@@ -796,8 +838,10 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                        QStringLiteral("only the XDG portal broker may request application secrets"));
     }
     const QString appId = arguments.at(1).toString();
+    const QString requestHandle = arguments.at(0).value<QDBusObjectPath>().path();
     const auto descriptor = arguments.at(2).value<QDBusUnixFileDescriptor>();
-    if (appId.isEmpty() || appId.size() > 255 || !descriptor.isValid()) {
+    if (appId.isEmpty() || appId.size() > 255 || !descriptor.isValid() ||
+        !requestHandle.startsWith(QLatin1String(kPortalRequestPrefix))) {
       return sendError(message, connection, QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"),
                        QStringLiteral("application id or secret descriptor is invalid"));
     }
@@ -808,7 +852,10 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                          QStringLiteral("org.freedesktop.Secret.Error.Failed"),
                          QStringLiteral("too many first-use requests are pending"));
       }
-      m_pendingRequests.append(PendingRequest{connection, message});
+      m_pendingRequests.append(PendingRequest{connection, message, requestHandle, caller});
+      const auto created = QDBusMessage::createSignal(
+          requestHandle, QLatin1String(kPortalRequestInterface), QStringLiteral("Created"));
+      static_cast<void>(connection.send(created));
       presentUnlockUi();
       return true;
     }
@@ -874,6 +921,15 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     } else if (message.path() == QLatin1String(kPortalPath) &&
                targetInterface == QStringLiteral("org.freedesktop.impl.portal.Secret")) {
       properties.insert(QStringLiteral("version"), QVariant::fromValue(uint{1}));
+    } else if (message.path().startsWith(QLatin1String(kPortalRequestPrefix)) &&
+               targetInterface == QLatin1String(kPortalRequestInterface)) {
+      const auto request = std::find_if(m_pendingRequests.cbegin(), m_pendingRequests.cend(),
+                                        [&message](const PendingRequest& pending) {
+        return pending.handle == message.path();
+      });
+      if (request != m_pendingRequests.cend()) {
+        properties.insert(QStringLiteral("version"), QVariant::fromValue(uint{2}));
+      }
     }
     if (message.member() == QStringLiteral("GetAll") && arguments.size() == 1) {
       if (properties.isEmpty() &&
@@ -1247,7 +1303,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                            QStringLiteral("org.freedesktop.Secret.Error.Failed"),
                            QStringLiteral("too many first-use requests are pending"));
         }
-        m_pendingRequests.append(PendingRequest{connection, message});
+        m_pendingRequests.append(PendingRequest{connection, message, {}, {}});
         presentUnlockUi();
         return true;
       }
