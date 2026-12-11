@@ -12,6 +12,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
+#include <QDBusUnixFileDescriptor>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -38,6 +39,8 @@ namespace {
 
 constexpr auto kSecretInterface = "org.omarchy.Secrets1";
 constexpr auto kRootPath = "/org/freedesktop/secrets";
+constexpr auto kPortalPath = "/org/freedesktop/portal/desktop";
+constexpr auto kPortalRequestInterface = "org.freedesktop.impl.portal.Request";
 const QByteArray kPassword("fixture master password");
 
 class ScopedEnvironment final {
@@ -261,24 +264,37 @@ class SecretServiceHarness final {
                                                QDBusConnection::SubPath)) {
       m_error = QStringLiteral("could not register test object path: %1")
                     .arg(m_server.lastError().message());
+    } else if (!m_server.registerVirtualObject(QLatin1String(kPortalPath), &m_service,
+                                               QDBusConnection::SubPath)) {
+      m_error = QStringLiteral("could not register portal test object path: %1")
+                    .arg(m_server.lastError().message());
     }
   }
 
   ~SecretServiceHarness() {
     if (m_server.isConnected()) {
       m_server.unregisterObject(QLatin1String(kRootPath), QDBusConnection::UnregisterTree);
+      m_server.unregisterObject(QLatin1String(kPortalPath), QDBusConnection::UnregisterTree);
       m_server.unregisterService(m_serviceName);
     }
     QDBusConnection::disconnectFromBus(m_clientName);
   }
 
   QString error() const { return m_error; }
+  QString serviceName() const { return m_serviceName; }
+  bool registerPortalService() {
+    return m_client.registerService(QStringLiteral("org.freedesktop.portal.Desktop"));
+  }
+  QDBusPendingCall callFromClient(const QDBusMessage& request) {
+    return m_client.asyncCall(request, 5000);
+  }
 
   QDBusMessage call(const QString& interface, const QString& method,
-                    const QVariantList& arguments = {}) {
+                    const QVariantList& arguments = {},
+                    const QString& path = QLatin1String(kRootPath)) {
     if (!m_error.isEmpty()) return {};
     auto request = QDBusMessage::createMethodCall(
-        m_serviceName, QLatin1String(kRootPath), interface, method);
+        m_serviceName, path, interface, method);
     request.setArguments(arguments);
     QDBusPendingCallWatcher watcher(m_client.asyncCall(request, 30000));
     QEventLoop loop;
@@ -480,6 +496,58 @@ class VaultMigrationTests final : public QObject {
     // The machine running these tests may have a real Secret Service
     // provider on the session bus; detecting it is out of scope here.
     qputenv("OMASECRETS_IGNORE_RUNNING_SERVICE", "1");
+  }
+
+  void cancelledPortalSecretRequestLeavesNoPendingRequest() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    SecretServiceHarness service(temporary.path() + QStringLiteral("/secrets.vault"));
+    QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
+    QVERIFY2(service.registerPortalService(), "test client could not own the portal name");
+
+    QTemporaryFile secretPipe;
+    QVERIFY(secretPipe.open());
+    const QString handle = QStringLiteral("/org/freedesktop/portal/desktop/request/test_1");
+    auto retrieve = QDBusMessage::createMethodCall(
+        service.serviceName(), QLatin1String(kPortalPath),
+        QStringLiteral("org.freedesktop.impl.portal.Secret"), QStringLiteral("RetrieveSecret"));
+    retrieve.setArguments({QVariant::fromValue(QDBusObjectPath(handle)),
+                           QStringLiteral("org.omarchy.test"),
+                           QVariant::fromValue(QDBusUnixFileDescriptor(secretPipe.handle())),
+                           QVariantMap{}});
+    QDBusPendingCallWatcher retrieveWatcher(service.callFromClient(retrieve));
+    QEventLoop loop;
+    QTimer closeTimer;
+    closeTimer.setSingleShot(true);
+    QObject::connect(&retrieveWatcher, &QDBusPendingCallWatcher::finished,
+                     &loop, &QEventLoop::quit);
+    QObject::connect(&closeTimer, &QTimer::timeout, &loop, [&] {
+      auto close = QDBusMessage::createMethodCall(
+          service.serviceName(), handle, QLatin1String(kPortalRequestInterface),
+          QStringLiteral("Close"));
+      QDBusPendingCallWatcher* closeWatcher =
+          new QDBusPendingCallWatcher(service.callFromClient(close), &loop);
+      QObject::connect(closeWatcher, &QDBusPendingCallWatcher::finished, &loop, [&, closeWatcher] {
+        const auto reply = closeWatcher->reply();
+        QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+        closeWatcher->deleteLater();
+      });
+    });
+    closeTimer.start(100);
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(5000);
+    if (!retrieveWatcher.isFinished()) loop.exec();
+    QVERIFY2(retrieveWatcher.isFinished(), "cancelled RetrieveSecret call stayed queued");
+    const auto reply = retrieveWatcher.reply();
+    QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+    QCOMPARE(reply.arguments().size(), 2);
+    QCOMPARE(reply.arguments().at(0).toUInt(), quint32(1));
+
+    const auto repeatedClose = service.call(QLatin1String(kPortalRequestInterface),
+                                            QStringLiteral("Close"), {}, handle);
+    QCOMPARE(repeatedClose.type(), QDBusMessage::ErrorMessage);
   }
 
   void existingXdgRosecConfigBlocksEmptyInitialization() {
