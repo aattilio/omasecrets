@@ -18,7 +18,18 @@ ApplicationWindow {
     Material.accent: theme.accent
     Material.background: theme.background
     Material.foreground: theme.foreground
-    Material.roundedScale: theme.radius
+
+    // Material.roundedScale is a per-control enum, and the attached property
+    // does not inherit from the window. Translate Omarchy's Hyprland pixel
+    // rounding to the nearest Material shape token and apply it to each control.
+    readonly property int controlRoundedScale: {
+        if (theme.radius <= 0) return Material.NotRounded
+        if (theme.radius <= 4) return Material.ExtraSmallScale
+        if (theme.radius <= 8) return Material.SmallScale
+        if (theme.radius <= 12) return Material.MediumScale
+        if (theme.radius <= 20) return Material.LargeScale
+        return Material.ExtraLargeScale
+    }
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
@@ -90,6 +101,7 @@ ApplicationWindow {
             TextField {
                 id: passwordField
                 Layout.fillWidth: true
+                Material.roundedScale: window.controlRoundedScale
                 placeholderText: legacyStorage || initialized ? qsTr("Password") : qsTr("Choose password")
                 echoMode: TextInput.Password
                 maximumLength: 1024
@@ -100,6 +112,7 @@ ApplicationWindow {
                 id: confirmationField
                 Layout.fillWidth: true
                 visible: !initialized && !legacyStorage
+                Material.roundedScale: window.controlRoundedScale
                 placeholderText: qsTr("Confirm password")
                 echoMode: TextInput.Password
                 maximumLength: 1024
@@ -121,6 +134,7 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Button {
                     text: qsTr("Cancel")
+                    Material.roundedScale: window.controlRoundedScale
                     onClicked: {
                         unlockController.cancel()
                         Qt.quit()
@@ -130,6 +144,7 @@ ApplicationWindow {
                     id: unlockButton
                     text: initialized || legacyStorage ? qsTr("Unlock") : qsTr("Create password")
                     highlighted: true
+                    Material.roundedScale: window.controlRoundedScale
                     onClicked: window.submitPassword()
                     contentItem: Label {
                         text: unlockButton.text
