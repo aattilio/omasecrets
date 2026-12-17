@@ -116,14 +116,16 @@ bool UnlockController::submit(QString password, QString confirmation) {
                           {QVariant::fromValue(passwordBytes)});
   wipe(passwordBytes);
   if (reply.type() == QDBusMessage::ErrorMessage) {
-    setError(reply.errorMessage());
+    setError(method == QStringLiteral("ImportLegacy")
+                 ? QStringLiteral("The password was not accepted or the stored data could not be opened. Existing files are unchanged.")
+                 : reply.errorMessage());
     return false;
   }
   if (reply.arguments().size() != 1 || !reply.arguments().at(0).toBool()) {
-    setError(m_initialized ? QStringLiteral("That password did not unlock the vault.")
+    setError(m_initialized ? QStringLiteral("That password did not unlock your saved secrets.")
               : (m_hasLegacyVault || m_hasLegacyKeyrings)
-                    ? QStringLiteral("The existing secrets were not imported. The password may be wrong, or an import retry may be temporarily delayed. Your original keyrings are unchanged.")
-                    : QStringLiteral("The vault could not be created."));
+                    ? QStringLiteral("The password was not accepted or the stored data could not be opened. Existing files are unchanged.")
+                    : QStringLiteral("Your saved secrets could not be initialized."));
     return false;
   }
   setError({});
