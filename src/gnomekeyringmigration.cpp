@@ -129,7 +129,7 @@ KeyMaterial deriveKeyMaterial(QByteArrayView password, QByteArrayView salt,
   if (!context) throw std::runtime_error("GNOME Keyring key derivation failed");
   auto freeContext = qScopeGuard([context] { EVP_MD_CTX_free(context); });
 
-  unsigned char digest[32];
+  SecureBytes digest(32);
   unsigned int digestSize = 0;
   const auto update = [&](const void* data, size_t size) {
     return size == 0 ||
@@ -138,22 +138,25 @@ KeyMaterial deriveKeyMaterial(QByteArrayView password, QByteArrayView salt,
   if (EVP_DigestInit_ex(context, EVP_sha256(), nullptr) != 1 ||
       !update(password.data(), static_cast<size_t>(password.size())) ||
       !update(salt.data(), static_cast<size_t>(salt.size())) ||
-      EVP_DigestFinal_ex(context, digest, &digestSize) != 1 || digestSize != 32) {
+      EVP_DigestFinal_ex(context,
+                         reinterpret_cast<unsigned char*>(digest.data()),
+                         &digestSize) != 1 || digestSize != 32) {
     throw std::runtime_error("GNOME Keyring key derivation failed");
   }
   for (quint32 round = 1; round < iterations; ++round) {
     if (EVP_DigestInit_ex(context, EVP_sha256(), nullptr) != 1 ||
-        EVP_DigestUpdate(context, digest, sizeof(digest)) != 1 ||
-        EVP_DigestFinal_ex(context, digest, &digestSize) != 1 || digestSize != 32) {
+        EVP_DigestUpdate(context, digest.data(), static_cast<size_t>(digest.size())) != 1 ||
+        EVP_DigestFinal_ex(context,
+                           reinterpret_cast<unsigned char*>(digest.data()),
+                           &digestSize) != 1 || digestSize != 32) {
       throw std::runtime_error("GNOME Keyring key derivation failed");
     }
   }
   KeyMaterial material;
   material.key = SecureBytes(16);
   material.iv = SecureBytes(16);
-  std::copy(digest, digest + 16, material.key.data());
-  std::copy(digest + 16, digest + 32, material.iv.data());
-  sodium_memzero(digest, sizeof(digest));
+  std::copy(digest.data(), digest.data() + 16, material.key.data());
+  std::copy(digest.data() + 16, digest.data() + 32, material.iv.data());
   return material;
 }
 
@@ -187,15 +190,17 @@ SecureBytes aesCbcDecrypt(QByteArrayView encrypted, const KeyMaterial& material)
 // means the password was wrong or the data is corrupt.
 bool verifyDecrypted(const SecureBytes& plaintext) {
   if (plaintext.size() < 32) return false;
-  unsigned char digest[16];
+  SecureBytes digest(16);
   unsigned int digestSize = 0;
   if (EVP_Digest(plaintext.view().data() + 16,
-                 static_cast<size_t>(plaintext.size() - 16), digest, &digestSize,
+                 static_cast<size_t>(plaintext.size() - 16),
+                 reinterpret_cast<unsigned char*>(digest.data()), &digestSize,
                  EVP_md5(), nullptr) != 1 ||
-      digestSize != sizeof(digest)) {
+      digestSize != static_cast<unsigned int>(digest.size())) {
     throw std::runtime_error("GNOME Keyring verification failed");
   }
-  return sodium_memcmp(digest, plaintext.view().data(), sizeof(digest)) == 0;
+  return sodium_memcmp(digest.data(), plaintext.view().data(),
+                       static_cast<size_t>(digest.size())) == 0;
 }
 
 QString schemaNameForType(quint32 type) {

@@ -18,13 +18,25 @@ ApplicationWindow {
     Material.accent: theme.accent
     Material.background: theme.background
     Material.foreground: theme.foreground
-    Material.roundedScale: theme.radius
+
+    // Material.roundedScale is a per-control enum, and the attached property
+    // does not inherit from the window. Translate Omarchy's Hyprland pixel
+    // rounding to the nearest Material shape token and apply it to each control.
+    readonly property int controlRoundedScale: {
+        if (theme.radius <= 0) return Material.NotRounded
+        if (theme.radius <= 4) return Material.ExtraSmallScale
+        if (theme.radius <= 8) return Material.SmallScale
+        if (theme.radius <= 12) return Material.MediumScale
+        if (theme.radius <= 20) return Material.LargeScale
+        return Material.ExtraLargeScale
+    }
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
     property bool initialized: false
     property bool legacyVault: false
     property bool legacyKeyrings: false
+    readonly property bool legacyStorage: legacyVault || legacyKeyrings
     property string message: ""
 
     function submitPassword() {
@@ -67,9 +79,8 @@ ApplicationWindow {
             spacing: 14
 
             Label {
-                text: legacyVault ? qsTr("Existing vault found")
-                      : (legacyKeyrings ? qsTr("Existing keyrings found")
-                      : (initialized ? qsTr("Unlock your vault") : qsTr("Create your vault")))
+                text: legacyStorage ? qsTr("Existing secrets found")
+                      : (initialized ? qsTr("Unlock saved secrets") : qsTr("Protect your secrets"))
                 color: theme.foreground
                 font.pixelSize: 22 * theme.textScale
                 font.weight: Font.DemiBold
@@ -77,13 +88,11 @@ ApplicationWindow {
 
             Label {
                 Layout.fillWidth: true
-                text: legacyVault
-                      ? qsTr("Omasecrets found existing secret storage. Enter the same password you already use: vault files are adopted in place, keyring files and any running secret service are read, and everything lands in one vault. A private encrypted backup is saved first; the original files stay untouched.")
-                      : (legacyKeyrings
-                         ? qsTr("Omasecrets found your GNOME Keyring files. Enter the password that unlocks them: every keyring is verified first, then its items are copied into your new vault. The original keyring files stay untouched.")
-                         : (initialized
-                            ? qsTr("Enter your vault password to make saved secrets available.")
-                            : qsTr("Choose a password. Omasecrets cannot recover it if you forget it.")))
+                text: legacyStorage
+                      ? qsTr("Enter the password currently protecting your saved secrets. It is checked before import, and a rejected attempt leaves existing files untouched.")
+                      : (initialized
+                         ? qsTr("Enter your password to make saved secrets available.")
+                         : qsTr("Choose a password. It cannot be recovered if you forget it."))
                 color: theme.foreground
                 opacity: 0.78
                 wrapMode: Text.WordWrap
@@ -92,16 +101,18 @@ ApplicationWindow {
             TextField {
                 id: passwordField
                 Layout.fillWidth: true
-                placeholderText: qsTr("Vault password")
+                Material.roundedScale: window.controlRoundedScale
+                placeholderText: legacyStorage || initialized ? qsTr("Password") : qsTr("Choose password")
                 echoMode: TextInput.Password
                 maximumLength: 1024
-                onAccepted: initialized || legacyVault || legacyKeyrings ? window.submitPassword() : confirmationField.forceActiveFocus()
+                onAccepted: initialized || legacyStorage ? window.submitPassword() : confirmationField.forceActiveFocus()
             }
 
             TextField {
                 id: confirmationField
                 Layout.fillWidth: true
-                visible: !initialized && !legacyVault && !legacyKeyrings
+                visible: !initialized && !legacyStorage
+                Material.roundedScale: window.controlRoundedScale
                 placeholderText: qsTr("Confirm password")
                 echoMode: TextInput.Password
                 maximumLength: 1024
@@ -123,6 +134,7 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Button {
                     text: qsTr("Cancel")
+                    Material.roundedScale: window.controlRoundedScale
                     onClicked: {
                         unlockController.cancel()
                         Qt.quit()
@@ -130,9 +142,9 @@ ApplicationWindow {
                 }
                 Button {
                     id: unlockButton
-                    text: (legacyVault || legacyKeyrings) ? qsTr("Import secrets")
-                      : (initialized ? qsTr("Unlock") : qsTr("Create vault"))
+                    text: initialized || legacyStorage ? qsTr("Unlock") : qsTr("Create password")
                     highlighted: true
+                    Material.roundedScale: window.controlRoundedScale
                     onClicked: window.submitPassword()
                     contentItem: Label {
                         text: unlockButton.text

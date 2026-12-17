@@ -735,8 +735,9 @@ class VaultMigrationTests final : public QObject {
     QCOMPARE(status.arguments().size(), 4);
     QVERIFY(!status.arguments().at(0).toBool());
     QVERIFY(!status.arguments().at(1).toBool());
-    // Keyring files count as legacy storage now that the import is generic.
-    QVERIFY(status.arguments().at(2).toBool());
+    // Keep the UI's keyring branch reachable; it shares the generic legacy
+    // storage guard but is not a Rosec vault source.
+    QVERIFY(!status.arguments().at(2).toBool());
     QVERIFY(status.arguments().at(3).toBool());
 
     // An empty replacement must not be creatable while keyring files exist.
@@ -803,6 +804,58 @@ class VaultMigrationTests final : public QObject {
     QCOMPARE(tokenItem->attributes.value(QStringLiteral("retries")), QStringLiteral("3"));
   }
 
+  void gnomeKeyringPasswordWorksWithStaleLegacyProviderConfig() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString configHome = temporary.path() + QStringLiteral("/config");
+    const QString dataHome = temporary.path() + QStringLiteral("/data");
+    const QString legacyPath = temporary.path() + QStringLiteral("/old-provider.vault");
+    const QString destination = dataHome + QStringLiteral("/omarchy/secrets.vault");
+    ScopedEnvironment configEnv("XDG_CONFIG_HOME", configHome.toUtf8());
+    ScopedEnvironment dataEnv("XDG_DATA_HOME", dataHome.toUtf8());
+
+    const QByteArray staleLegacyData("not a supported legacy vault");
+    QVERIFY(writePrivateFile(legacyPath, staleLegacyData));
+    QVERIFY(writeRosecConfig(configHome, {legacyPath}, {QStringLiteral("default_keyring")}));
+
+    const QByteArray keyringPassword("my-keyring-password");
+    const QByteArray keyring = gnomeKeyringFixture(
+        keyringPassword, 1, 2,
+        {{QStringLiteral("Saved login"), QByteArray("imported-secret"), {}}});
+    const QString keyringPath = writeGnomeKeyring(dataHome, QStringLiteral("login"), keyring);
+    QVERIFY(!keyringPath.isEmpty());
+
+    // A leftover provider config must neither choose its file as the new
+    // destination nor intercept the password intended for the keyring.
+    QCOMPARE(preferredVaultPath(), destination);
+    SecretServiceHarness service(preferredVaultPath());
+    QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
+    const auto status = service.call(QLatin1String(kSecretInterface), QStringLiteral("Status"));
+    QVERIFY2(status.type() != QDBusMessage::ErrorMessage, qPrintable(status.errorMessage()));
+    QVERIFY(status.arguments().at(2).toBool());
+    QVERIFY(status.arguments().at(3).toBool());
+
+    const auto imported = service.call(QLatin1String(kSecretInterface),
+                                       QStringLiteral("ImportLegacy"), {keyringPassword});
+    QVERIFY2(imported.type() != QDBusMessage::ErrorMessage, qPrintable(imported.errorMessage()));
+    QVERIFY(imported.arguments().first().toBool());
+    QCOMPARE(VaultFile::read(legacyPath).value(), staleLegacyData);
+    QCOMPARE(VaultFile::read(keyringPath).value(), keyring);
+
+    VaultSession adopted(destination);
+    SecureBytes password(keyringPassword.size());
+    std::copy(keyringPassword.cbegin(), keyringPassword.cend(), password.data());
+    QVERIFY(adopted.unlock(std::move(password)));
+    const auto document = VaultDocument::parse(adopted.document());
+    const auto paths = document.itemPaths(document.collectionForAlias(QStringLiteral("login")));
+    QCOMPARE(paths.size(), 1);
+    const auto* item = document.item(paths.first());
+    QVERIFY(item);
+    QCOMPARE(item->label, QStringLiteral("Saved login"));
+    QCOMPARE(QByteArray(item->secret.view().data(), item->secret.size()),
+             QByteArray("imported-secret"));
+  }
+
   void importsGnomeKeyringsUpstreamFixture() {
     QTemporaryDir temporary;
     QVERIFY(temporary.isValid());
@@ -865,6 +918,8 @@ class VaultMigrationTests final : public QObject {
                                        QStringLiteral("ImportGnomeKeyring"),
                                        {QByteArray("not the password")});
     QVERIFY(imported.type() == QDBusMessage::ErrorMessage);
+    QVERIFY(imported.errorMessage().contains(QStringLiteral("GNOME Keyring password is incorrect")));
+    QVERIFY(!imported.errorMessage().contains(QStringLiteral("not the password")));
     QVERIFY(!QFileInfo::exists(vaultPath));
     QCOMPARE(VaultFile::read(keyringPath).value(), fixture);
   }

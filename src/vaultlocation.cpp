@@ -1,5 +1,6 @@
 #include "vaultlocation.h"
 
+#include "gnomekeyringmigration.h"
 #include "legacyvaults.h"
 
 #include <QDir>
@@ -58,8 +59,15 @@ QString defaultVaultPath() {
 QString preferredVaultPath() {
   const auto remembered = readRememberedPath();
   if (!remembered.isEmpty()) return remembered;
+  const auto defaultPath = defaultVaultPath();
+  // Keep an existing Omasecrets vault stable, and give GNOME Keyring imports
+  // their own destination even when an unrelated legacy provider config is
+  // still present after that application has been removed.
+  if (QFileInfo::exists(defaultPath) || !existingGnomeKeyrings().isEmpty()) {
+    return defaultPath;
+  }
   const auto legacy = primaryLegacyVaultPath();
-  return legacy.isEmpty() ? defaultVaultPath() : legacy;
+  return legacy.isEmpty() ? defaultPath : legacy;
 }
 
 void rememberVaultPath(const QString& path) {

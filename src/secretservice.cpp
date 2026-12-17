@@ -459,14 +459,14 @@ bool SecretService::importGnomeKeyringVault(QByteArray password) {
 }
 
 bool SecretService::importLegacyVault(QByteArray password) {
-  // Import everything legacy storage holds, whatever form it takes: vault
-  // files adopted in place, keyring files read, or the items of the running
-  // Secret Service provider pulled through the public protocol.
-  if (!configuredLegacyVaults().isEmpty()) {
-    return importRosecVault(std::move(password));
-  }
+  // Prefer encrypted keyring files when present. A stale legacy-provider
+  // configuration must not send the user's keyring password to an unrelated
+  // vault importer or block migration after that provider is uninstalled.
   if (!existingGnomeKeyrings().isEmpty()) {
     return importGnomeKeyringVault(std::move(password));
+  }
+  if (!configuredLegacyVaults().isEmpty()) {
+    return importRosecVault(std::move(password));
   }
   return importRunningServiceVault(std::move(password));
 }
@@ -1022,7 +1022,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     if (message.member() == QStringLiteral("Status") && arguments.isEmpty()) {
       try {
         const QList<QVariant> state{QVariant(m_vault.nativeFormatExists()), QVariant(m_vault.unlocked()),
-                                    QVariant((hasExistingLegacyVaults() ||
+                                    QVariant((!configuredLegacyVaults().isEmpty() ||
                                               m_externalServiceAtStartup) &&
                                              !m_vault.nativeFormatExists()),
                                     QVariant(hasExistingGnomeKeyrings() &&
@@ -1058,6 +1058,10 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                            : member == QStringLiteral("ImportGnomeKeyring")
                                  ? importGnomeKeyringVault(std::move(password))
                                  : unlockVault(std::move(password));
+      } catch (const std::exception& error) {
+        return sendError(message, connection,
+                         QStringLiteral("org.omarchy.Secrets.Error.Failed"),
+                         QString::fromUtf8(error.what()));
       } catch (...) {
         return sendError(message, connection,
                          QStringLiteral("org.omarchy.Secrets.Error.Failed"),
