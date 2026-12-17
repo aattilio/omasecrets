@@ -115,11 +115,14 @@ bool UnlockController::submit(QString password, QString confirmation) {
   const auto reply = call(method,
                           {QVariant::fromValue(passwordBytes)});
   wipe(passwordBytes);
-  if (reply.type() == QDBusMessage::ErrorMessage || reply.arguments().size() != 1 ||
-      !reply.arguments().at(0).toBool()) {
+  if (reply.type() == QDBusMessage::ErrorMessage) {
+    setError(reply.errorMessage());
+    return false;
+  }
+  if (reply.arguments().size() != 1 || !reply.arguments().at(0).toBool()) {
     setError(m_initialized ? QStringLiteral("That password did not unlock the vault.")
               : (m_hasLegacyVault || m_hasLegacyKeyrings)
-                    ? QStringLiteral("The existing secrets could not be imported. Check the password you already use and try again.")
+                    ? QStringLiteral("The existing secrets were not imported. The password may be wrong, or an import retry may be temporarily delayed. Your original keyrings are unchanged.")
                     : QStringLiteral("The vault could not be created."));
     return false;
   }

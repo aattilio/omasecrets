@@ -735,8 +735,9 @@ class VaultMigrationTests final : public QObject {
     QCOMPARE(status.arguments().size(), 4);
     QVERIFY(!status.arguments().at(0).toBool());
     QVERIFY(!status.arguments().at(1).toBool());
-    // Keyring files count as legacy storage now that the import is generic.
-    QVERIFY(status.arguments().at(2).toBool());
+    // Keep the UI's keyring branch reachable; it shares the generic legacy
+    // storage guard but is not a Rosec vault source.
+    QVERIFY(!status.arguments().at(2).toBool());
     QVERIFY(status.arguments().at(3).toBool());
 
     // An empty replacement must not be creatable while keyring files exist.
@@ -865,6 +866,8 @@ class VaultMigrationTests final : public QObject {
                                        QStringLiteral("ImportGnomeKeyring"),
                                        {QByteArray("not the password")});
     QVERIFY(imported.type() == QDBusMessage::ErrorMessage);
+    QVERIFY(imported.errorMessage().contains(QStringLiteral("GNOME Keyring password is incorrect")));
+    QVERIFY(!imported.errorMessage().contains(QStringLiteral("not the password")));
     QVERIFY(!QFileInfo::exists(vaultPath));
     QCOMPARE(VaultFile::read(keyringPath).value(), fixture);
   }

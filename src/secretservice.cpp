@@ -1022,7 +1022,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
     if (message.member() == QStringLiteral("Status") && arguments.isEmpty()) {
       try {
         const QList<QVariant> state{QVariant(m_vault.nativeFormatExists()), QVariant(m_vault.unlocked()),
-                                    QVariant((hasExistingLegacyVaults() ||
+                                    QVariant((!configuredLegacyVaults().isEmpty() ||
                                               m_externalServiceAtStartup) &&
                                              !m_vault.nativeFormatExists()),
                                     QVariant(hasExistingGnomeKeyrings() &&
@@ -1058,6 +1058,10 @@ bool SecretService::handleMessage(const QDBusMessage& message,
                            : member == QStringLiteral("ImportGnomeKeyring")
                                  ? importGnomeKeyringVault(std::move(password))
                                  : unlockVault(std::move(password));
+      } catch (const std::exception& error) {
+        return sendError(message, connection,
+                         QStringLiteral("org.omarchy.Secrets.Error.Failed"),
+                         QString::fromUtf8(error.what()));
       } catch (...) {
         return sendError(message, connection,
                          QStringLiteral("org.omarchy.Secrets.Error.Failed"),
