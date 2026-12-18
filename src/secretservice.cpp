@@ -22,6 +22,10 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <fcntl.h>
+#include <poll.h>
+#include <pthread.h>
+#include <signal.h>
 #include <stdexcept>
 #include <utility>
 #include <unistd.h>
@@ -42,6 +46,88 @@ constexpr char kSessionInterface[] = "org.freedesktop.Secret.Session";
 constexpr qsizetype kMaxPendingPrompts = 32;
 constexpr qsizetype kMaxPendingSearches = 64;
 constexpr qsizetype kMaxPendingRequests = 64;
+constexpr int kPortalSecretWriteTimeoutMs = 250;
+
+// The portal supplies this descriptor. A full pipe must not stall D-Bus
+// dispatch, and a pipe without a reader must not deliver SIGPIPE to the daemon.
+bool writePortalSecret(int descriptor, QByteArrayView secret) noexcept {
+  const int originalFlags = ::fcntl(descriptor, F_GETFL);
+  if (originalFlags < 0) return false;
+
+  sigset_t blockedSignals;
+  sigset_t originalSignalMask;
+  sigset_t pendingSignals;
+  if (::sigemptyset(&blockedSignals) != 0 ||
+      ::sigaddset(&blockedSignals, SIGPIPE) != 0 ||
+      ::pthread_sigmask(SIG_BLOCK, &blockedSignals, &originalSignalMask) != 0) {
+    return false;
+  }
+  if (::sigpending(&pendingSignals) != 0) {
+    static_cast<void>(::pthread_sigmask(SIG_SETMASK, &originalSignalMask, nullptr));
+    return false;
+  }
+  const bool sigpipeWasPending = ::sigismember(&pendingSignals, SIGPIPE) == 1;
+  const bool changeNonblocking = (originalFlags & O_NONBLOCK) == 0;
+  // File status flags are shared with the caller's duplicate, so restore the
+  // original blocking mode after the bounded write.
+  if (changeNonblocking && ::fcntl(descriptor, F_SETFL, originalFlags | O_NONBLOCK) < 0) {
+    static_cast<void>(::pthread_sigmask(SIG_SETMASK, &originalSignalMask, nullptr));
+    return false;
+  }
+
+  QElapsedTimer elapsed;
+  elapsed.start();
+  size_t written = 0;
+  bool brokenPipe = false;
+  while (written < static_cast<size_t>(secret.size())) {
+    if (elapsed.elapsed() >= kPortalSecretWriteTimeoutMs) break;
+
+    const auto count = ::write(descriptor, secret.data() + written,
+                               static_cast<size_t>(secret.size()) - written);
+    if (count > 0) {
+      written += static_cast<size_t>(count);
+      continue;
+    }
+    if (count < 0 && errno == EINTR) continue;
+    if (count < 0 && errno == EPIPE) {
+      brokenPipe = true;
+      break;
+    }
+    if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      const auto remaining = kPortalSecretWriteTimeoutMs - elapsed.elapsed();
+      if (remaining <= 0) break;
+
+      pollfd writable{descriptor, POLLOUT, 0};
+      int pollResult;
+      do {
+        pollResult = ::poll(&writable, 1, remaining);
+      } while (pollResult < 0 && errno == EINTR &&
+               elapsed.elapsed() < kPortalSecretWriteTimeoutMs);
+      if (pollResult <= 0 || (writable.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) break;
+      continue;
+    }
+    break;
+  }
+
+  if (changeNonblocking) {
+    const int currentFlags = ::fcntl(descriptor, F_GETFL);
+    if (currentFlags < 0 ||
+        ::fcntl(descriptor, F_SETFL, currentFlags & ~O_NONBLOCK) < 0) {
+      written = 0;
+    }
+  }
+
+  if (brokenPipe && !sigpipeWasPending) {
+    sigset_t pendingAfterWrite;
+    if (::sigpending(&pendingAfterWrite) == 0 &&
+        ::sigismember(&pendingAfterWrite, SIGPIPE) == 1) {
+      const timespec noWait{};
+      static_cast<void>(::sigtimedwait(&blockedSignals, nullptr, &noWait));
+    }
+  }
+  if (::pthread_sigmask(SIG_SETMASK, &originalSignalMask, nullptr) != 0) return false;
+  return written == static_cast<size_t>(secret.size());
+}
 
 QString serviceIntrospection() {
   return QStringLiteral(
@@ -659,6 +745,7 @@ void SecretService::failPendingRequests() {
 
 
 void SecretService::presentUnlockUi() {
+  if (qEnvironmentVariableIsSet("OMASECRETS_TEST_DISABLE_UNLOCK_UI")) return;
   auto request = QDBusMessage::createMethodCall(
       QStringLiteral("org.omarchy.SecretsUnlock"),
       QStringLiteral("/org/omarchy/SecretsUnlock"),
@@ -866,17 +953,7 @@ bool SecretService::handleMessage(const QDBusMessage& message,
         bool created = false;
         auto secret = m_document->portalSecret(appId, &created);
         if (created) persistDocument();
-        const auto bytes = secret.view();
-        const auto secretSize = static_cast<size_t>(bytes.size());
-        size_t written = 0;
-        while (written < secretSize) {
-          const auto count = ::write(descriptor.fileDescriptor(), bytes.data() + written,
-                                     secretSize - written);
-          if (count < 0 && errno == EINTR) continue;
-          if (count <= 0) break;
-          written += static_cast<size_t>(count);
-        }
-        if (written == secretSize) response = 0;
+        if (writePortalSecret(descriptor.fileDescriptor(), secret.view())) response = 0;
       } catch (...) {
         response = 2;
       }

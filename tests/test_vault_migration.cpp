@@ -31,6 +31,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
+#include <fcntl.h>
 #include <memory>
 #include <stdexcept>
 #include <unistd.h>
@@ -548,6 +550,164 @@ class VaultMigrationTests final : public QObject {
     const auto repeatedClose = service.call(QLatin1String(kPortalRequestInterface),
                                             QStringLiteral("Close"), {}, handle);
     QCOMPARE(repeatedClose.type(), QDBusMessage::ErrorMessage);
+  }
+
+  void brokenPortalSecretPipeDoesNotTerminateService() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    ScopedEnvironment configEnv("XDG_CONFIG_HOME",
+                                (temporary.path() + QStringLiteral("/config")).toUtf8());
+    ScopedEnvironment dataEnv("XDG_DATA_HOME",
+                              (temporary.path() + QStringLiteral("/data")).toUtf8());
+    SecretServiceHarness service(temporary.path() + QStringLiteral("/secrets.vault"));
+    QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
+    QVERIFY2(service.registerPortalService(), "test client could not own the portal name");
+    const auto initialized = service.call(QLatin1String(kSecretInterface),
+                                          QStringLiteral("Initialize"), {kPassword});
+    QVERIFY2(initialized.type() != QDBusMessage::ErrorMessage,
+             qPrintable(initialized.errorMessage()));
+    QVERIFY(initialized.arguments().first().toBool());
+
+    int pipeFds[2]{};
+    QVERIFY(::pipe(pipeFds) == 0);
+    QVERIFY(::close(pipeFds[0]) == 0);
+    const QString handle = QStringLiteral("/org/freedesktop/portal/desktop/request/test_broken_pipe");
+    auto retrieve = QDBusMessage::createMethodCall(
+        service.serviceName(), QLatin1String(kPortalPath),
+        QStringLiteral("org.freedesktop.impl.portal.Secret"), QStringLiteral("RetrieveSecret"));
+    retrieve.setArguments({QVariant::fromValue(QDBusObjectPath(handle)),
+                           QStringLiteral("org.omarchy.test"),
+                           QVariant::fromValue(QDBusUnixFileDescriptor(pipeFds[1])),
+                           QVariantMap{}});
+    QDBusPendingCallWatcher watcher(service.callFromClient(retrieve));
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&watcher, &QDBusPendingCallWatcher::finished,
+                     &loop, &QEventLoop::quit);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(5000);
+    if (!watcher.isFinished()) loop.exec();
+    QVERIFY2(watcher.isFinished(), "broken-pipe RetrieveSecret call did not finish");
+    const auto reply = watcher.reply();
+    QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+    QCOMPARE(reply.arguments().first().toUInt(), quint32(2));
+    QCOMPARE(::fcntl(pipeFds[1], F_GETFL),
+             ::fcntl(pipeFds[1], F_GETFL) & ~O_NONBLOCK);
+    QVERIFY(::close(pipeFds[1]) == 0);
+
+    const auto status = service.call(QLatin1String(kSecretInterface), QStringLiteral("Status"));
+    QVERIFY2(status.type() != QDBusMessage::ErrorMessage, qPrintable(status.errorMessage()));
+    QVERIFY(status.arguments().at(1).toBool());
+  }
+
+  void fullPortalSecretPipeDoesNotBlockService() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    ScopedEnvironment configEnv("XDG_CONFIG_HOME",
+                                (temporary.path() + QStringLiteral("/config")).toUtf8());
+    ScopedEnvironment dataEnv("XDG_DATA_HOME",
+                              (temporary.path() + QStringLiteral("/data")).toUtf8());
+    SecretServiceHarness service(temporary.path() + QStringLiteral("/secrets.vault"));
+    QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
+    QVERIFY2(service.registerPortalService(), "test client could not own the portal name");
+    const auto initialized = service.call(QLatin1String(kSecretInterface),
+                                          QStringLiteral("Initialize"), {kPassword});
+    QVERIFY2(initialized.type() != QDBusMessage::ErrorMessage,
+             qPrintable(initialized.errorMessage()));
+    QVERIFY(initialized.arguments().first().toBool());
+
+    int pipeFds[2]{};
+    QVERIFY(::pipe(pipeFds) == 0);
+    const int flags = ::fcntl(pipeFds[1], F_GETFL);
+    QVERIFY(flags >= 0);
+    QVERIFY(::fcntl(pipeFds[1], F_SETFL, flags | O_NONBLOCK) == 0);
+    std::array<char, 4096> fill{};
+    while (true) {
+      const auto count = ::write(pipeFds[1], fill.data(), fill.size());
+      if (count > 0) continue;
+      QVERIFY(count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK));
+      break;
+    }
+    QVERIFY(::fcntl(pipeFds[1], F_SETFL, flags) == 0);
+
+    const QString handle = QStringLiteral("/org/freedesktop/portal/desktop/request/test_full_pipe");
+    auto retrieve = QDBusMessage::createMethodCall(
+        service.serviceName(), QLatin1String(kPortalPath),
+        QStringLiteral("org.freedesktop.impl.portal.Secret"), QStringLiteral("RetrieveSecret"));
+    retrieve.setArguments({QVariant::fromValue(QDBusObjectPath(handle)),
+                           QStringLiteral("org.omarchy.test"),
+                           QVariant::fromValue(QDBusUnixFileDescriptor(pipeFds[1])),
+                           QVariantMap{}});
+    QDBusPendingCallWatcher watcher(service.callFromClient(retrieve));
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&watcher, &QDBusPendingCallWatcher::finished,
+                     &loop, &QEventLoop::quit);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(5000);
+    if (!watcher.isFinished()) loop.exec();
+    QVERIFY2(watcher.isFinished(), "full-pipe RetrieveSecret call did not finish");
+    const auto reply = watcher.reply();
+    QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+    QCOMPARE(reply.arguments().first().toUInt(), quint32(2));
+    QCOMPARE(::fcntl(pipeFds[1], F_GETFL),
+             ::fcntl(pipeFds[1], F_GETFL) & ~O_NONBLOCK);
+    QVERIFY(::close(pipeFds[0]) == 0);
+    QVERIFY(::close(pipeFds[1]) == 0);
+
+    const auto status = service.call(QLatin1String(kSecretInterface), QStringLiteral("Status"));
+    QVERIFY2(status.type() != QDBusMessage::ErrorMessage, qPrintable(status.errorMessage()));
+    QVERIFY(status.arguments().at(1).toBool());
+  }
+
+  void healthyPortalSecretPipeReceivesSecret() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    ScopedEnvironment configEnv("XDG_CONFIG_HOME",
+                                (temporary.path() + QStringLiteral("/config")).toUtf8());
+    ScopedEnvironment dataEnv("XDG_DATA_HOME",
+                              (temporary.path() + QStringLiteral("/data")).toUtf8());
+    SecretServiceHarness service(temporary.path() + QStringLiteral("/secrets.vault"));
+    QVERIFY2(service.error().isEmpty(), qPrintable(service.error()));
+    QVERIFY2(service.registerPortalService(), "test client could not own the portal name");
+    const auto initialized = service.call(QLatin1String(kSecretInterface),
+                                          QStringLiteral("Initialize"), {kPassword});
+    QVERIFY2(initialized.type() != QDBusMessage::ErrorMessage,
+             qPrintable(initialized.errorMessage()));
+    QVERIFY(initialized.arguments().first().toBool());
+
+    int pipeFds[2]{};
+    QVERIFY(::pipe(pipeFds) == 0);
+    const QString handle = QStringLiteral("/org/freedesktop/portal/desktop/request/test_healthy_pipe");
+    auto retrieve = QDBusMessage::createMethodCall(
+        service.serviceName(), QLatin1String(kPortalPath),
+        QStringLiteral("org.freedesktop.impl.portal.Secret"), QStringLiteral("RetrieveSecret"));
+    retrieve.setArguments({QVariant::fromValue(QDBusObjectPath(handle)),
+                           QStringLiteral("org.omarchy.test"),
+                           QVariant::fromValue(QDBusUnixFileDescriptor(pipeFds[1])),
+                           QVariantMap{}});
+    QDBusPendingCallWatcher watcher(service.callFromClient(retrieve));
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&watcher, &QDBusPendingCallWatcher::finished,
+                     &loop, &QEventLoop::quit);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(5000);
+    if (!watcher.isFinished()) loop.exec();
+    QVERIFY2(watcher.isFinished(), "healthy RetrieveSecret call did not finish");
+    const auto reply = watcher.reply();
+    QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+    QCOMPARE(reply.arguments().first().toUInt(), quint32(0));
+    QVERIFY((::fcntl(pipeFds[1], F_GETFL) & O_NONBLOCK) == 0);
+
+    std::array<char, 64> received{};
+    const auto count = ::read(pipeFds[0], received.data(), received.size());
+    QVERIFY(count > 0);
+    QVERIFY(::close(pipeFds[0]) == 0);
+    QVERIFY(::close(pipeFds[1]) == 0);
   }
 
   void existingXdgRosecConfigBlocksEmptyInitialization() {
