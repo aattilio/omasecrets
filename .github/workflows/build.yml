@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Install build dependencies
         run: pacman -Syu --noconfirm --needed git base-devel cmake pkgconf qt6-base qt6-declarative openssl libsodium fontconfig dbus glib2 libsecret
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOMASECRETS_BUILD_TESTS=ON
       - name: Build
