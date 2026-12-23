@@ -81,6 +81,9 @@ if(OMASECRETS_BUILD_TESTS)
   target_compile_options(omasecrets-migration-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
   add_test(NAME omasecrets-migration
     COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:omasecrets-migration-tests>)
+  set_tests_properties(omasecrets-migration PROPERTIES
+    TIMEOUT 30
+    ENVIRONMENT OMASECRETS_TEST_DISABLE_UNLOCK_UI=1)
   add_test(NAME omasecrets-secret-service
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/secret-tool-smoke.sh
             $<TARGET_FILE:omasecretsd> ${DBUS_CALLER} ${SECRET_TOOL})
